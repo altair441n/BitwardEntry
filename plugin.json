@@ -1,0 +1,40 @@
+{
+  "main": "src/index.html",
+  "logo": "src/logo.png",
+  "preload": "src/preload.js",
+  "pluginSetting": {
+    "single": true,
+    "height": 580
+  },
+  "features": [
+    {
+      "code": "bitward_entry",
+      "explain": "Bitwarden / Vaultwarden 免 CLI 快捷只读密码库",
+      "cmds": [
+        "BitwardEntry",
+        "Bitwarden",
+        "Vaultwarden",
+        "bw",
+        "密码库",
+        "支付卡"
+      ]
+    },
+    {
+      "code": "bitwarden_cards",
+      "explain": "快速查看并复制 Bitwarden 支付卡",
+      "cmds": [
+        "Bitwarden 支付卡",
+        "bwcard",
+        "银行卡密码库"
+      ]
+    },
+    {
+      "code": "bitwarden_settings",
+      "explain": "BitwardEntry 账号与同步设置",
+      "cmds": [
+        "BitwardEntry 设置",
+        "Bitwarden 设置"
+      ]
+    }
+  ]
+}

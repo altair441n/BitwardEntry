@@ -1,0 +1,35 @@
+{
+  "name": "bitwardentry",
+  "version": "1.0.0",
+  "description": "Zero-CLI Bitwarden / Vaultwarden read-only quick lookup plugin for uTools",
+  "license": "MIT",
+  "author": "Altair",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/altair441n/BitwardEntry.git"
+  },
+  "homepage": "https://github.com/altair441n/BitwardEntry#readme",
+  "bugs": {
+    "url": "https://github.com/altair441n/BitwardEntry/issues"
+  },
+  "keywords": [
+    "utools",
+    "utools-plugin",
+    "bitwarden",
+    "vaultwarden",
+    "password",
+    "totp"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "check": "bash -c 'for f in src/preload.js src/core/*.js src/ui/*.js; do node --check \"$f\"; done'",
+    "pack": "bash scripts/pack.sh"
+  },
+  "dependencies": {
+    "hash-wasm": "^4.12.0",
+    "pinyin-match": "^1.2.10"
+  }
+}
