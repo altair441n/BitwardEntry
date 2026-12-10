@@ -625,11 +625,13 @@
       }
     }
 
-    function show(summary) {
+    function show(summary, { skipRefresh = false } = {}) {
       vaultView.hidden = false;
       updateHeaderMeta(summary);
       renderShortcutBar();
-      refreshList();
+      if (!skipRefresh) {
+        refreshList();
+      }
     }
 
     function hide() {
@@ -645,12 +647,27 @@
 
     const CATEGORY_ORDER = ['all', 'login', 'card', 'note', 'identity', 'favorite'];
 
-    function setCategory(category) {
-      currentCategory = category || 'all';
-      categoryTabs.querySelectorAll('.cat-pill').forEach((btn) => {
-        btn.classList.toggle('active', btn.getAttribute('data-category') === currentCategory);
-      });
+    function setFilters({ category, folderId, query } = {}) {
+      if (category !== undefined) {
+        currentCategory = category || 'all';
+        categoryTabs.querySelectorAll('.cat-pill').forEach((btn) => {
+          btn.classList.toggle('active', btn.getAttribute('data-category') === currentCategory);
+        });
+      }
+      if (folderId !== undefined) {
+        currentFolderId = String(folderId || '');
+        if (folderFilterEl) {
+          folderFilterEl.value = currentFolderId;
+        }
+      }
+      if (query !== undefined) {
+        currentQuery = String(query || '');
+      }
       refreshList();
+    }
+
+    function setCategory(category) {
+      setFilters({ category });
     }
 
     function cycleCategory(delta) {
@@ -660,7 +677,9 @@
     }
 
     function setQuery(query) {
-      currentQuery = String(query || '');
+      const next = String(query || '');
+      if (next === currentQuery) return;
+      currentQuery = next;
       refreshList();
     }
 
@@ -737,6 +756,7 @@
     return {
       show,
       hide,
+      setFilters,
       setCategory,
       cycleCategory,
       setQuery,

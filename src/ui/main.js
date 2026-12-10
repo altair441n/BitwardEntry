@@ -14,7 +14,7 @@
     const fallbackInput = document.getElementById('fallback-search-input');
     const hasNativeSubInput = typeof global.utools !== 'undefined' && typeof global.utools.setSubInput === 'function';
 
-    let pendingFeatureCode = '';
+    let pendingEnter = null;
 
     const ctx = {
       services,
@@ -70,15 +70,39 @@
       }
     }
 
-    function applyPendingFeature() {
-      if (!pendingFeatureCode) return;
-      const code = pendingFeatureCode;
-      pendingFeatureCode = '';
+    function setSearchInputValue(text) {
+      const value = String(text || '');
+      if (hasNativeSubInput) {
+        services.setSubInputValue(value);
+      } else if (fallbackInput) {
+        fallbackInput.value = value;
+      }
+    }
 
-      if (code === 'bitwarden_cards') {
-        ctx.vaultUI.setCategory('card');
-      } else if (code === 'bitwarden_settings') {
-        ctx.settingsUI.open();
+    function applyPendingFeature() {
+      if (!pendingEnter) return;
+      const enter = pendingEnter;
+      pendingEnter = null;
+
+      if (enter.code === 'bitward_entry') {
+        BWE.utils.closeAllModals();
+        ctx.vaultUI.setFilters({ category: 'all', folderId: '', query: '' });
+        setSearchInputValue('');
+      } else if (enter.code === 'bitwarden_logins') {
+        BWE.utils.closeAllModals();
+        ctx.vaultUI.setFilters({ category: 'login', folderId: '', query: '' });
+        setSearchInputValue('');
+      } else if (enter.code === 'bitwarden_cards') {
+        BWE.utils.closeAllModals();
+        ctx.vaultUI.setFilters({ category: 'card', folderId: '', query: '' });
+        setSearchInputValue('');
+      } else if (enter.code === 'bitwarden_search') {
+        BWE.utils.closeAllModals();
+        const keyword = typeof enter.payload === 'string' ? enter.payload.trim() : '';
+        ctx.vaultUI.setFilters({ category: 'all', folderId: '', query: keyword });
+        setSearchInputValue(keyword);
+      } else {
+        ctx.vaultUI.refreshList();
       }
     }
 
@@ -101,7 +125,7 @@
         return;
       }
       ctx.authUI.hideAll();
-      ctx.vaultUI.show(summary);
+      ctx.vaultUI.show(summary, { skipRefresh: Boolean(pendingEnter) });
       enableSubInput();
       applyPendingFeature();
     }
@@ -145,7 +169,11 @@
     services.onPluginEnter((enter) => {
       BWE.utils.applyDarkMode();
       if (enter && enter.code) {
-        pendingFeatureCode = enter.code;
+        pendingEnter = {
+          code: enter.code,
+          type: enter.type || '',
+          payload: typeof enter.payload === 'string' ? enter.payload : ''
+        };
       }
       const summary = services.getStatusSummary();
       renderByStatus(summary);

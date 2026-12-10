@@ -9,31 +9,37 @@
   "features": [
     {
       "code": "bitward_entry",
-      "explain": "Bitwarden / Vaultwarden 免 CLI 快捷只读密码库",
+      "explain": "Bitwarden 密码库",
       "cmds": [
         "BitwardEntry",
-        "Bitwarden",
-        "Vaultwarden",
-        "bw",
-        "密码库",
-        "支付卡"
+        "Bitwarden 密码库"
+      ]
+    },
+    {
+      "code": "bitwarden_logins",
+      "explain": "Bitwarden 登录",
+      "cmds": [
+        "Bitwarden 登录"
       ]
     },
     {
       "code": "bitwarden_cards",
-      "explain": "快速查看并复制 Bitwarden 支付卡",
+      "explain": "Bitwarden 支付卡",
       "cmds": [
-        "Bitwarden 支付卡",
-        "bwcard",
-        "银行卡密码库"
+        "Bitwarden 支付卡"
       ]
     },
     {
-      "code": "bitwarden_settings",
-      "explain": "BitwardEntry 账号与同步设置",
+      "code": "bitwarden_search",
+      "explain": "Bitwarden 快查",
       "cmds": [
-        "BitwardEntry 设置",
-        "Bitwarden 设置"
+        {
+          "type": "over",
+          "label": "Bitwarden 快查",
+          "minLength": 1,
+          "maxLength": 60,
+          "exclude": "/\\n/"
+        }
       ]
     }
   ]
