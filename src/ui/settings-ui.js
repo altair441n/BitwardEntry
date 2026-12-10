@@ -155,19 +155,20 @@
       });
     });
 
-    document.addEventListener('keydown', (event) => {
+    window.addEventListener('keydown', (event) => {
       if (!recordingAction) return;
       if (BWE.utils.getOpenModalId() !== 'settings-modal') {
         recordingAction = null;
         return;
       }
-      event.preventDefault();
-      event.stopPropagation();
-
-      if (event.key === 'Escape') {
+      if (BWE.utils.isEscapeKey(event)) {
+        BWE.utils.consumeEscapeEvent(event);
         stopShortcutRecording();
         return;
       }
+      event.preventDefault();
+      event.stopPropagation();
+      event.stopImmediatePropagation();
       const isMac = ctx.services.isMacOS();
       const mod = isMac ? event.metaKey : event.ctrlKey;
       const key = String(event.key || '');

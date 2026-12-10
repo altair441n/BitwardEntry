@@ -991,8 +991,8 @@ button:focus-visible {
 .shortcut-bar {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 5px 12px;
+  gap: 16px;
+  padding: 6px 14px;
   background: var(--surface);
   border-top: 1px solid var(--border);
   font-size: 11px;
@@ -1005,7 +1005,7 @@ button:focus-visible {
 .shortcut-item {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 5px;
 }
 
 .shortcut-key {
@@ -1048,6 +1048,10 @@ button:focus-visible {
   border-radius: 12px;
   padding: 18px 20px;
   box-shadow: var(--shadow-md);
+}
+
+.app-modal-dialog:focus {
+  outline: none;
 }
 
 .app-modal-dialog h3 {
@@ -1101,6 +1105,11 @@ button:focus-visible {
 /* Settings Modal */
 .settings-dialog {
   max-width: 500px;
+  max-height: calc(100vh - 32px);
+  padding: 16px 20px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
 }
 
 .settings-modal-header {
@@ -1108,7 +1117,8 @@ button:focus-visible {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin-bottom: 14px;
+  margin-bottom: 12px;
+  flex-shrink: 0;
 }
 
 .settings-modal-header h3 {
@@ -1152,7 +1162,8 @@ button:focus-visible {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  height: 382px;
+  flex: 0 1 390px;
+  min-height: 0;
   overflow-y: auto;
   padding-right: 2px;
 }
@@ -1164,9 +1175,10 @@ button:focus-visible {
 .settings-modal-footer {
   justify-content: space-between;
   align-items: center;
-  margin-top: 10px;
+  margin-top: 0;
   padding-top: 10px;
   border-top: 1px solid var(--border);
+  flex-shrink: 0;
 }
 
 .settings-group {
@@ -1214,6 +1226,8 @@ button:focus-visible {
   display: flex;
   flex-direction: column;
   gap: 10px;
+  flex: 1 1 auto;
+  min-height: 0;
 }
 
 .form-row-inline {

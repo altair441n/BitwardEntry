@@ -121,6 +121,14 @@ function subInputFocus() {
   return false;
 }
 
+function subInputBlur() {
+  if (typeof utools !== 'undefined' && typeof utools.subInputBlur === 'function') {
+    utools.subInputBlur();
+    return true;
+  }
+  return false;
+}
+
 function isDarkColors() {
   if (typeof utools !== 'undefined' && typeof utools.isDarkColors === 'function') {
     return Boolean(utools.isDarkColors());
@@ -173,6 +181,7 @@ window.services = Object.freeze({
   setSubInputValue,
   removeSubInput,
   subInputFocus,
+  subInputBlur,
   isDarkColors,
   isMacOS
 });

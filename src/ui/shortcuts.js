@@ -4,15 +4,15 @@
   const BWE = (global.BWE = global.BWE || {});
 
   function bindShortcuts(ctx) {
-    document.addEventListener('keydown', (event) => {
+    window.addEventListener('keydown', (event) => {
       const openModalId = BWE.utils.getOpenModalId();
-      if (openModalId) {
-        if (event.key === 'Escape') {
-          event.preventDefault();
-          BWE.utils.closeModal(openModalId);
-        }
-        return;
-      }
+      if (!openModalId || !BWE.utils.isEscapeKey(event)) return;
+      BWE.utils.consumeEscapeEvent(event);
+      BWE.utils.closeModal(openModalId);
+    }, true);
+
+    document.addEventListener('keydown', (event) => {
+      if (BWE.utils.getOpenModalId()) return;
 
       if (!ctx.vaultUI.isVisible()) return;
 
@@ -102,7 +102,8 @@
 
       if (pressedCombo && pressedCombo === shortcuts.openUrl) {
         event.preventDefault();
-        ctx.vaultUI.openUri(0);
+        if (detail.type === 3) ctx.vaultUI.copyField('cardExpiry');
+        else ctx.vaultUI.openUri(0);
         return;
       }
 

@@ -819,8 +819,8 @@ function createSessionManager(deps = {}) {
     let resolved;
     if (fieldKey === 'totp') {
       const totp = getItemTotp(itemId);
-      if (!totp || !totp.code) throw new Error('该条目未配置 TOTP 验证码');
-      resolved = { value: totp.code, sensitive: true, label: 'TOTP 验证码' };
+      if (!totp || !totp.code) throw new Error('该条目未配置 TOTP');
+      resolved = { value: totp.code, sensitive: true, label: 'TOTP' };
     } else if (fieldKey === 'primary') {
       const primaryKey = getPrimaryFieldKey(item);
       if (!primaryKey) throw new Error('该条目无可复制字段');
@@ -864,8 +864,8 @@ function createSessionManager(deps = {}) {
     let resolved;
     if (fieldKey === 'totp') {
       const totp = getItemTotp(itemId);
-      if (!totp || !totp.code) throw new Error('该条目未配置 TOTP 验证码');
-      resolved = { value: totp.code, label: 'TOTP 验证码' };
+      if (!totp || !totp.code) throw new Error('该条目未配置 TOTP');
+      resolved = { value: totp.code, label: 'TOTP' };
     } else {
       const targetKey = fieldKey === 'primary' ? getPrimaryFieldKey(item) : fieldKey;
       resolved = getFieldValue(item, targetKey);

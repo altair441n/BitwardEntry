@@ -87,6 +87,16 @@
     const el = document.getElementById(modalId);
     if (!el) return;
     el.hidden = false;
+    if (global.services && typeof global.services.subInputBlur === 'function') {
+      global.services.subInputBlur();
+    }
+    const dialog = el.querySelector('.app-modal-dialog');
+    if (dialog) {
+      if (!dialog.hasAttribute('tabindex')) {
+        dialog.setAttribute('tabindex', '-1');
+      }
+      dialog.focus({ preventScroll: true });
+    }
   }
 
   function closeModal(modalId) {
@@ -100,7 +110,43 @@
     return open ? open.id : null;
   }
 
+  let escConsumed = false;
+
+  function isEscapeKey(event) {
+    return Boolean(event && (event.key === 'Escape' || event.keyCode === 27));
+  }
+
+  function stopKeyEvent(event) {
+    event.preventDefault();
+    event.stopPropagation();
+    event.stopImmediatePropagation();
+  }
+
+  function consumeEscapeEvent(event) {
+    escConsumed = true;
+    stopKeyEvent(event);
+  }
+
   function bindModalDismissers() {
+    window.addEventListener('keydown', (event) => {
+      if (!escConsumed || !isEscapeKey(event)) return;
+      if (event.repeat) {
+        stopKeyEvent(event);
+        return;
+      }
+      escConsumed = false;
+    }, true);
+
+    window.addEventListener('keyup', (event) => {
+      if (!escConsumed || !isEscapeKey(event)) return;
+      escConsumed = false;
+      stopKeyEvent(event);
+    }, true);
+
+    window.addEventListener('blur', () => {
+      escConsumed = false;
+    });
+
     document.addEventListener('click', (event) => {
       const target = event.target.closest('[data-modal-dismiss]');
       if (!target) return;
@@ -266,6 +312,8 @@
     closeModal,
     closeAllModals,
     getOpenModalId,
+    isEscapeKey,
+    consumeEscapeEvent,
     bindModalDismissers,
     formatSyncTime,
     formatTotpCode,

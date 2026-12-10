@@ -60,18 +60,18 @@
 
     function renderShortcutBar() {
       const mod = modKeyLabel();
+      const syncKbd = kbdFor('sync');
+      const lockKbd = kbdFor('lock');
+      btnSync.title = syncKbd ? `同步密码库 (${syncKbd})` : '同步密码库';
+      btnSettings.title = `设置 (${mod},)`;
+      btnLock.title = lockKbd ? `锁定密码库 (${lockKbd})` : '锁定密码库';
+
       const hints = [
-        ['↑↓', '切换'],
-        ['Tab', '切分类'],
         [`${mod}F`, '搜索'],
-        ['↵', '复制主项'],
-        [kbdFor('copyUsername'), '用户名/持卡人'],
-        [kbdFor('copyTotp'), '验证码/CVV'],
-        [kbdFor('openUrl'), '打开网址'],
         [kbdFor('typePrimary'), '直接输入'],
         [`${mod}1-9`, '自定义字段'],
-        [kbdFor('sync'), '同步'],
-        [kbdFor('lock'), '锁定']
+        [syncKbd, '同步'],
+        [lockKbd, '锁定']
       ];
       shortcutBar.innerHTML = hints
         .map(([k, label]) => `<span class="shortcut-item"><span class="shortcut-key">${escapeHtml(k)}</span><span>${escapeHtml(label)}</span></span>`)
@@ -339,7 +339,7 @@
         }
         if (item.login.hasPassword) {
           rows.push(renderFieldRow({
-            label: `密码（${item.login.passwordLength} 位）`,
+            label: '密码',
             kbd: '↵',
             value: '',
             fieldKey: 'password',
@@ -352,7 +352,7 @@
           rows.push(`
             <div class="field-row">
               <div class="field-info">
-                <div class="field-label"><span>TOTP 动态验证码</span><span class="field-kbd">${escapeHtml(kbdFor('copyTotp'))}</span></div>
+                <div class="field-label"><span>TOTP</span><span class="field-kbd">${escapeHtml(kbdFor('copyTotp'))}</span></div>
                 <div class="totp-display">
                   <span class="totp-code" data-totp-code>------</span>
                   <div class="totp-timer-wrap">
@@ -438,7 +438,7 @@
         }
         if (item.card.hasNumber) {
           cardRows.push(renderFieldRow({
-            label: '卡号（复制自动去空格）',
+            label: '卡号',
             kbd: '↵',
             value: item.card.maskedNumber,
             fieldKey: 'cardNumber',
@@ -449,6 +449,7 @@
         if (item.card.expiry) {
           cardRows.push(renderFieldRow({
             label: '有效期',
+            kbd: kbdFor('openUrl'),
             value: item.card.expiry,
             fieldKey: 'cardExpiry'
           }));
@@ -480,8 +481,8 @@
         addIf(item.identity.fullName, { label: '姓名', kbd: kbdFor('copyUsername'), value: item.identity.fullName, fieldKey: 'idFullName' });
         addIf(item.identity.username, { label: '用户名', value: item.identity.username, fieldKey: 'idUsername' });
         addIf(item.identity.company, { label: '公司', value: item.identity.company, fieldKey: 'idCompany' });
-        addIf(item.identity.email, { label: '邮箱', value: item.identity.email, fieldKey: 'idEmail' });
-        addIf(item.identity.phone, { label: '电话', value: item.identity.phone, fieldKey: 'idPhone' });
+        addIf(item.identity.email, { label: '邮箱', kbd: '↵', value: item.identity.email, fieldKey: 'idEmail' });
+        addIf(item.identity.phone, { label: '电话', kbd: item.identity.email ? '' : '↵', value: item.identity.phone, fieldKey: 'idPhone' });
         addIf(item.identity.address, { label: '地址', value: item.identity.address, fieldKey: 'idAddress' });
         addIf(item.identity.hasSsn, { label: '社保 / 身份证号', value: '', fieldKey: 'idSsn', sensitive: true, isMasked: true });
         addIf(item.identity.hasPassportNumber, { label: '护照号', value: '', fieldKey: 'idPassport', sensitive: true, isMasked: true });
@@ -523,10 +524,11 @@
 
       // 备注
       if (item.notes) {
+        const noteKbd = item.type === 2 ? '<span class="field-kbd">↵</span>' : '';
         html += `
           <div class="detail-section">
             <div class="detail-section-title" style="display:flex;justify-content:space-between;align-items:center;">
-              <span>备注</span>
+              <span style="display:inline-flex;align-items:center;gap:6px;">备注${noteKbd}</span>
               <button type="button" class="action-chip" data-action="copy" data-field="notes">复制备注</button>
             </div>
             <div class="notes-body">${escapeHtml(item.notes)}</div>
