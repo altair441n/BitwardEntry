@@ -397,10 +397,24 @@ async function requestJson(url, options = {}) {
     }
   }
 
+  let initialOrigin = '';
+  try {
+    initialOrigin = new URL(url).origin;
+  } catch (_) {}
+
   let currentUrl = url;
   for (let i = 0; i <= MAX_REDIRECTS; i += 1) {
     const res = await requestJsonOnceNode(currentUrl, options);
     if (res.redirect) {
+      let nextOrigin = '';
+      try {
+        nextOrigin = new URL(res.redirect).origin;
+      } catch (_) {
+        return { ok: false, status: res.status, message: '服务端返回无效重定向地址' };
+      }
+      if (initialOrigin && nextOrigin !== initialOrigin) {
+        return { ok: false, status: res.status, message: '已拦截跨源重定向请求' };
+      }
       currentUrl = res.redirect;
       continue;
     }
