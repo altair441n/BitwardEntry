@@ -6,6 +6,8 @@
   function createVaultUI(ctx) {
     const {
       escapeHtml,
+      eyeIconSvg,
+      formatColorizedSecretHtml,
       modKeyLabel,
       formatShortcutLabel,
       showToast,
@@ -15,7 +17,7 @@
       itemTypeClass,
       itemTypeName,
       cardBrandMiniHtml,
-      cardBrandBannerHtml
+      cardBrandIconHtml
     } = BWE.utils;
 
     const LIST_BATCH_SIZE = 80;
@@ -40,6 +42,9 @@
     let renderedCount = 0;
     let selectedId = '';
     let currentDetail = null;
+    let activeItemEl = null;
+    const itemElMap = new Map();
+    let detailRenderTimer = null;
     let faviconBaseUrl = '';
     let currentShortcuts = { ...(ctx.services.DEFAULT_SHORTCUTS || {}) };
     const failedFaviconHosts = new Set();
@@ -51,6 +56,13 @@
       if (totpTimer) {
         clearInterval(totpTimer);
         totpTimer = null;
+      }
+    }
+
+    function clearDetailRenderTimer() {
+      if (detailRenderTimer) {
+        clearTimeout(detailRenderTimer);
+        detailRenderTimer = null;
       }
     }
 
@@ -85,37 +97,61 @@
         ...(summary?.prefs?.shortcuts || {})
       };
       renderShortcutBar();
-      const stats = summary?.stats || { total: 0, login: 0, card: 0, note: 0, identity: 0, favorite: 0 };
+      const stats = summary?.stats || { total: 0, login: 0, card: 0, note: 0, identity: 0, ssh: 0, favorite: 0 };
       categoryTabs.querySelectorAll('[data-count]').forEach((el) => {
         const key = el.getAttribute('data-count');
         el.textContent = String(stats[key] ?? 0);
       });
 
+      const sshTabBtn = categoryTabs.querySelector('[data-category="ssh"]');
+      if (sshTabBtn) {
+        const hasSsh = (stats.ssh || 0) > 0;
+        sshTabBtn.hidden = !hasSsh;
+        if (!hasSsh && currentCategory === 'ssh') {
+          currentCategory = 'all';
+          categoryTabs.querySelectorAll('.cat-pill').forEach((btn) => {
+            btn.classList.toggle('active', btn.getAttribute('data-category') === 'all');
+          });
+        }
+      }
+
       const folders = summary?.folders || [];
       const prev = folderFilterEl.value;
       folderFilterEl.innerHTML = '<option value="">全部文件夹</option>' +
-        folders.map((f) => `<option value="${escapeHtml(f.id)}">${escapeHtml(f.name)}</option>`).join('');
-      if (folders.some((f) => f.id === prev)) {
+        folders.map((f) => `<option value="${escapeHtml(f.id)}">${escapeHtml(f.name)}</option>`).join('') +
+        '<option value="__none__">无文件夹</option>';
+      if (prev === '__none__' || folders.some((f) => f.id === prev)) {
         folderFilterEl.value = prev;
       } else {
         folderFilterEl.value = '';
         currentFolderId = '';
       }
+      syncFolderFilterTitle();
 
       syncStatusPill.textContent = syncing
         ? '同步中...'
         : formatSyncTime(summary?.lastSyncAt, summary?.fromCache);
     }
 
-    function renderListIconHtml(it) {
-      if (it.type === 3 && it.cardBrandKey && it.cardBrandKey !== 'other') {
-        return `<div class="item-type-icon type-card has-card-brand">${cardBrandMiniHtml(it.cardBrandKey)}</div>`;
+    function syncFolderFilterTitle() {
+      if (!folderFilterEl) return;
+      const opt = folderFilterEl.options[folderFilterEl.selectedIndex];
+      const val = folderFilterEl.value;
+      folderFilterEl.title = val && opt ? `文件夹：${opt.textContent}` : '按文件夹筛选';
+    }
+
+    function renderListIconHtml(it, extraClass = '') {
+      const clsPrefix = extraClass ? `item-type-icon ${extraClass}` : 'item-type-icon';
+      const cardBrandKey = it.cardBrandKey || (it.card && it.card.brandKey) || '';
+      const faviconHost = it.faviconHost || (it.login && it.login.faviconHost) || '';
+      if (it.type === 3 && cardBrandKey && cardBrandKey !== 'other') {
+        return `<div class="${clsPrefix} type-card has-card-brand">${cardBrandMiniHtml(cardBrandKey)}</div>`;
       }
-      if (it.type === 1 && faviconBaseUrl && it.faviconHost && !failedFaviconHosts.has(it.faviconHost)) {
-        const iconUrl = `${faviconBaseUrl}/${encodeURIComponent(it.faviconHost)}/icon.png`;
-        return `<div class="item-type-icon type-login has-favicon" data-fallback-type="1"><img class="item-favicon" src="${escapeHtml(iconUrl)}" data-favicon-host="${escapeHtml(it.faviconHost)}" loading="lazy" referrerpolicy="no-referrer" alt=""></div>`;
+      if (it.type === 1 && faviconBaseUrl && faviconHost && !failedFaviconHosts.has(faviconHost)) {
+        const iconUrl = `${faviconBaseUrl}/${encodeURIComponent(faviconHost)}/icon.png`;
+        return `<div class="${clsPrefix} type-login has-favicon" data-fallback-type="1"><img class="item-favicon" src="${escapeHtml(iconUrl)}" data-favicon-host="${escapeHtml(faviconHost)}" loading="lazy" referrerpolicy="no-referrer" alt=""></div>`;
       }
-      return `<div class="item-type-icon ${itemTypeClass(it.type)}">${itemTypeIconSvg(it.type)}</div>`;
+      return `<div class="${clsPrefix} ${itemTypeClass(it.type)}">${itemTypeIconSvg(it.type)}</div>`;
     }
 
     function buildListItemHtml(it) {
@@ -165,14 +201,17 @@
       wrapper.innerHTML = slice.map(buildListItemHtml).join('');
       const frag = document.createDocumentFragment();
       while (wrapper.firstElementChild) {
-        frag.appendChild(wrapper.firstElementChild);
+        const node = wrapper.firstElementChild;
+        const itemId = node.getAttribute('data-item-id');
+        if (itemId) itemElMap.set(itemId, node);
+        frag.appendChild(node);
       }
       listEl.appendChild(frag);
       renderedCount = nextEnd;
       bindFaviconFallbacks(listEl);
     }
 
-    function refreshList() {
+    function refreshList({ resetSelection = false } = {}) {
       filteredItems = ctx.services.queryItems({
         query: currentQuery,
         category: currentCategory,
@@ -180,6 +219,8 @@
       });
 
       listEl.innerHTML = '';
+      itemElMap.clear();
+      activeItemEl = null;
       renderedCount = 0;
 
       if (!filteredItems.length) {
@@ -189,31 +230,36 @@
       }
 
       emptyEl.hidden = true;
-      const selIdx = filteredItems.findIndex((it) => it.id === selectedId);
+      const selIdx = resetSelection ? -1 : filteredItems.findIndex((it) => it.id === selectedId);
       if (selIdx === -1) {
         selectedId = filteredItems[0].id;
       }
       const initialCount = Math.max(LIST_BATCH_SIZE, (selIdx >= 0 ? selIdx + 10 : LIST_BATCH_SIZE));
       renderMoreListItems(initialCount);
+      if (resetSelection) {
+        listEl.scrollTop = 0;
+      }
       selectItem(selectedId);
     }
 
     function updateListHighlight() {
-      listEl.querySelectorAll('.list-item').forEach((el) => {
-        const isSel = el.getAttribute('data-item-id') === selectedId;
-        el.classList.toggle('selected', isSel);
-        el.setAttribute('aria-selected', String(isSel));
-        if (isSel) {
-          el.scrollIntoView({ block: 'nearest' });
-        }
-      });
+      const nextEl = selectedId ? itemElMap.get(selectedId) || null : null;
+      if (activeItemEl && activeItemEl !== nextEl) {
+        activeItemEl.classList.remove('selected');
+        activeItemEl.setAttribute('aria-selected', 'false');
+      }
+      activeItemEl = nextEl;
+      if (activeItemEl) {
+        activeItemEl.classList.add('selected');
+        activeItemEl.setAttribute('aria-selected', 'true');
+        activeItemEl.scrollIntoView({ block: 'nearest' });
+      }
     }
 
-    function selectItem(itemId) {
+    function renderSelectedDetailNow() {
+      clearDetailRenderTimer();
       stopTotpTimer();
       revealedMap.clear();
-      selectedId = itemId || '';
-      updateListHighlight();
 
       if (!selectedId) {
         currentDetail = null;
@@ -235,13 +281,29 @@
       renderDetail(currentDetail);
     }
 
-    function renderFieldRow({ label, kbd, value, fieldKey, sensitive, isMasked, canType, extraButtons = '' }) {
+    function selectItem(itemId, { deferDetail = false } = {}) {
+      selectedId = itemId || '';
+      updateListHighlight();
+
+      if (deferDetail && selectedId) {
+        clearDetailRenderTimer();
+        detailRenderTimer = setTimeout(renderSelectedDetailNow, 45);
+        return;
+      }
+      renderSelectedDetailNow();
+    }
+
+    function renderFieldRow({ label, kbd, value, fieldKey, sensitive, isMasked, canType, colorizeSecret, multiline, extraButtons = '' }) {
       const revealedVal = revealedMap.get(fieldKey);
       const showingPlain = !isMasked || revealedVal !== undefined;
       const displayText = showingPlain ? (revealedVal !== undefined ? revealedVal : value) : '••••••••••••';
-      const valClass = `field-value${sensitive || isMasked ? ' mono' : ''}${showingPlain ? '' : ' masked'}`;
+      const valClass = `field-value${sensitive || isMasked ? ' mono' : ''}${showingPlain ? '' : ' masked'}${showingPlain && multiline ? ' multiline' : ''}`;
+      const valueHtml = showingPlain && colorizeSecret
+        ? formatColorizedSecretHtml(displayText)
+        : escapeHtml(displayText);
+      const revealLabel = showingPlain ? '隐藏' : '显示';
       const revealBtn = isMasked
-        ? `<button type="button" class="action-chip" data-action="reveal" data-field="${escapeHtml(fieldKey)}">${showingPlain ? '隐藏' : '显示'}</button>`
+        ? `<button type="button" class="action-chip action-chip-icon" data-action="reveal" data-field="${escapeHtml(fieldKey)}" title="${revealLabel}" aria-label="${revealLabel}" aria-pressed="${showingPlain}">${eyeIconSvg(showingPlain)}</button>`
         : '';
       const typeBtn = canType
         ? `<button type="button" class="action-chip" data-action="type" data-field="${escapeHtml(fieldKey)}" title="直接输入到当前窗口（不经剪贴板）">直接输入</button>`
@@ -252,7 +314,7 @@
         <div class="field-row">
           <div class="field-info">
             <div class="field-label"><span>${escapeHtml(label)}</span>${kbdHtml}</div>
-            <div class="${valClass}" data-field-value="${escapeHtml(fieldKey)}">${escapeHtml(displayText)}</div>
+            <div class="${valClass}" data-field-value="${escapeHtml(fieldKey)}">${valueHtml}</div>
           </div>
           <div class="field-actions">
             ${revealBtn}
@@ -289,41 +351,30 @@
 
     function renderDetail(item) {
       const mod = modKeyLabel();
-      const metaChips = [`<span class="meta-chip">${escapeHtml(itemTypeName(item.type))}</span>`];
+      const metaChips = [
+        `<span class="meta-chip meta-chip-type ${itemTypeClass(item.type)}">${escapeHtml(itemTypeName(item.type))}</span>`
+      ];
       if (item.folderName) metaChips.push(`<span class="meta-chip">📁 ${escapeHtml(item.folderName)}</span>`);
       if (item.organizationName) metaChips.push(`<span class="meta-chip">🏢 ${escapeHtml(item.organizationName)}</span>`);
       if (item.reprompt) metaChips.push('<span class="meta-chip">高敏保护</span>');
 
-      const primaryBtnText =
-        item.type === 1 ? '复制密码' :
-        item.type === 3 ? '复制卡号' :
-        item.type === 2 ? '复制笔记' : '复制主信息';
-      const hasOpenableUrl = Boolean(
-        item.type === 1 &&
-        item.login &&
-        item.login.uris &&
-        item.login.uris[0] &&
-        item.login.uris[0].openable
-      );
-      const openUrlBtnHtml = hasOpenableUrl
-        ? '<button type="button" class="btn btn-secondary btn-sm" data-action="open-url" data-uri-index="0">打开网址</button>'
-        : '';
-
-      let html = `
-        <div class="detail-header">
-          <div class="detail-title-wrap">
-            <div class="detail-title">
-              <span>${escapeHtml(item.name)}</span>
-              ${item.favorite ? '<span class="star-mark" title="已收藏">★</span>' : ''}
+      let html = '';
+      if (!(item.type === 3 && item.card)) {
+        html += `
+          <div class="detail-header">
+            <div class="detail-header-left">
+              ${renderListIconHtml(item, 'detail-item-icon')}
+              <div class="detail-title-wrap">
+                <div class="detail-title">
+                  <span>${escapeHtml(item.name)}</span>
+                  ${item.favorite ? '<span class="star-mark" title="已收藏">★</span>' : ''}
+                </div>
+                <div class="detail-meta">${metaChips.join('')}</div>
+              </div>
             </div>
-            <div class="detail-meta">${metaChips.join('')}</div>
           </div>
-          <div class="detail-primary-actions">
-            ${openUrlBtnHtml}
-            <button type="button" class="btn btn-primary btn-sm" data-action="copy" data-field="primary">${primaryBtnText}</button>
-          </div>
-        </div>
-      `;
+        `;
+      }
 
       // 登录详情
       if (item.type === 1 && item.login) {
@@ -345,7 +396,8 @@
             fieldKey: 'password',
             sensitive: true,
             isMasked: true,
-            canType: true
+            canType: true,
+            colorizeSecret: true
           }));
         }
         if (item.login.hasTotp) {
@@ -370,9 +422,16 @@
         }
 
         if (rows.length) {
+          const canFillCreds = Boolean(item.login.username && item.login.hasPassword);
+          const fillBtnHtml = canFillCreds
+            ? '<button type="button" class="action-chip" data-action="type-login" title="依次向当前窗口输入：用户名 → Tab → 密码（不经剪贴板）">填充</button>'
+            : '';
           html += `
             <div class="detail-section">
-              <div class="detail-section-title">账号凭据</div>
+              <div class="detail-section-title detail-section-title-row">
+                <span>账号凭据</span>
+                ${fillBtnHtml}
+              </div>
               ${rows.join('')}
             </div>
           `;
@@ -407,12 +466,24 @@
         const revealedNum = revealedMap.get('cardNumber');
         const bannerNumber = revealedNum || item.card.maskedNumber || '未填写卡号';
         const brandKey = item.card.brandKey || 'other';
+        const cardExtraMeta = [];
+        if (item.folderName) cardExtraMeta.push(`<span class="card-meta-pill">📁 ${escapeHtml(item.folderName)}</span>`);
+        if (item.organizationName) cardExtraMeta.push(`<span class="card-meta-pill">🏢 ${escapeHtml(item.organizationName)}</span>`);
+        if (item.reprompt) cardExtraMeta.push('<span class="card-meta-pill">高敏保护</span>');
+        const cardMetaHtml = cardExtraMeta.length
+          ? `<div class="payment-card-meta">${cardExtraMeta.join('')}</div>`
+          : '';
         html += `
           <div class="payment-card-banner brand-${escapeHtml(brandKey)}">
             <div class="payment-card-top">
-              ${cardBrandBannerHtml(brandKey, item.card.brand)}
-              <span>只读预览</span>
+              <span class="card-brand-mark">
+                ${cardBrandIconHtml(brandKey)}
+                <span class="payment-card-title">${escapeHtml(item.name)}</span>
+                ${item.favorite ? '<span class="star-mark" title="已收藏">★</span>' : ''}
+              </span>
+              <span class="payment-card-brand-name">${escapeHtml(item.card.brand || '支付卡')}</span>
             </div>
+            ${cardMetaHtml}
             <div class="payment-card-number" data-banner-card-number>${escapeHtml(bannerNumber)}</div>
             <div class="payment-card-bottom">
               <div>
@@ -443,7 +514,8 @@
             value: item.card.maskedNumber,
             fieldKey: 'cardNumber',
             sensitive: true,
-            isMasked: true
+            isMasked: true,
+            canType: true
           }));
         }
         if (item.card.expiry) {
@@ -461,7 +533,8 @@
             value: '',
             fieldKey: 'cardCode',
             sensitive: true,
-            isMasked: true
+            isMasked: true,
+            canType: true
           }));
         }
         if (cardRows.length) {
@@ -498,19 +571,62 @@
         }
       }
 
+      // SSH 密钥详情
+      if (item.type === 5 && item.sshKey) {
+        const sshRows = [];
+        if (item.sshKey.keyFingerprint) {
+          sshRows.push(renderFieldRow({
+            label: '指纹',
+            value: item.sshKey.keyFingerprint,
+            fieldKey: 'sshFingerprint',
+            sensitive: true
+          }));
+        }
+        if (item.sshKey.publicKey) {
+          sshRows.push(renderFieldRow({
+            label: '公钥',
+            kbd: '↵',
+            value: item.sshKey.publicKey,
+            fieldKey: 'sshPublicKey',
+            sensitive: true
+          }));
+        }
+        if (item.sshKey.hasPrivateKey) {
+          sshRows.push(renderFieldRow({
+            label: '私钥',
+            value: '',
+            fieldKey: 'sshPrivateKey',
+            sensitive: true,
+            isMasked: true,
+            multiline: true
+          }));
+        }
+        if (sshRows.length) {
+          html += `
+            <div class="detail-section">
+              <div class="detail-section-title">SSH 密钥</div>
+              ${sshRows.join('')}
+            </div>
+          `;
+        }
+      }
+
       // 自定义字段
       if (item.fields && item.fields.length) {
         const customRows = item.fields
           .map((f, idx) => {
             const kbd = idx < 9 ? `${mod}${idx + 1}` : '';
             const typeLabel = f.hidden ? `${f.name}（隐藏）` : f.name;
+            const isHiddenVal = Boolean(f.hidden && f.hasValue);
             return renderFieldRow({
               label: typeLabel,
               kbd,
               value: f.hidden ? '' : (f.value || '（空）'),
               fieldKey: `custom:${idx}`,
               sensitive: f.hidden,
-              isMasked: f.hidden && f.hasValue
+              isMasked: isHiddenVal,
+              canType: isHiddenVal,
+              colorizeSecret: isHiddenVal
             });
           })
           .join('');
@@ -537,6 +653,7 @@
       }
 
       detailContent.innerHTML = html;
+      bindFaviconFallbacks(detailContent);
 
       if (item.type === 1 && item.login && item.login.hasTotp) {
         refreshLiveTotp();
@@ -562,6 +679,16 @@
         showToast(`已直接输入${res.label}`);
       } catch (err) {
         showToast(err.message || '直接输入失败', { isError: true });
+      }
+    }
+
+    async function typeLoginCredentials() {
+      if (!selectedId) return;
+      try {
+        await ctx.services.typeLoginCredentials(selectedId);
+        showToast('已依次输入用户名和密码');
+      } catch (err) {
+        showToast(err.message || '填充失败', { isError: true });
       }
     }
 
@@ -591,7 +718,7 @@
       }
     }
 
-    function moveSelection(delta) {
+    function moveSelection(delta, options = {}) {
       if (!filteredItems.length) return;
       const idx = filteredItems.findIndex((it) => it.id === selectedId);
       const next = idx === -1 ? 0 : Math.max(0, Math.min(filteredItems.length - 1, idx + delta));
@@ -599,7 +726,7 @@
         renderMoreListItems(next + LIST_BATCH_SIZE);
       }
       if (filteredItems[next].id !== selectedId) {
-        selectItem(filteredItems[next].id);
+        selectItem(filteredItems[next].id, options);
       }
     }
 
@@ -637,17 +764,27 @@
     }
 
     function hide() {
+      clearDetailRenderTimer();
       stopTotpTimer();
       revealedMap.clear();
       currentDetail = null;
       selectedId = '';
+      activeItemEl = null;
+      itemElMap.clear();
       filteredItems = [];
       listEl.innerHTML = '';
       detailContent.innerHTML = '';
       vaultView.hidden = true;
     }
 
-    const CATEGORY_ORDER = ['all', 'login', 'card', 'note', 'identity', 'favorite'];
+    const CATEGORY_ORDER = ['all', 'login', 'card', 'note', 'identity', 'ssh', 'favorite'];
+
+    function getVisibleCategories() {
+      return CATEGORY_ORDER.filter((cat) => {
+        const btn = categoryTabs.querySelector(`[data-category="${cat}"]`);
+        return btn && !btn.hidden;
+      });
+    }
 
     function setFilters({ category, folderId, query } = {}) {
       if (category !== undefined) {
@@ -660,12 +797,13 @@
         currentFolderId = String(folderId || '');
         if (folderFilterEl) {
           folderFilterEl.value = currentFolderId;
+          syncFolderFilterTitle();
         }
       }
       if (query !== undefined) {
         currentQuery = String(query || '');
       }
-      refreshList();
+      refreshList({ resetSelection: category !== undefined || folderId !== undefined });
     }
 
     function setCategory(category) {
@@ -673,9 +811,11 @@
     }
 
     function cycleCategory(delta) {
-      const idx = CATEGORY_ORDER.indexOf(currentCategory);
-      const next = (idx + delta + CATEGORY_ORDER.length) % CATEGORY_ORDER.length;
-      setCategory(CATEGORY_ORDER[next]);
+      const visible = getVisibleCategories();
+      if (!visible.length) return;
+      const idx = visible.indexOf(currentCategory);
+      const next = idx === -1 ? 0 : (idx + delta + visible.length) % visible.length;
+      setCategory(visible[next]);
     }
 
     function setQuery(query) {
@@ -702,7 +842,8 @@
 
     folderFilterEl.addEventListener('change', () => {
       currentFolderId = folderFilterEl.value;
-      refreshList();
+      syncFolderFilterTitle();
+      refreshList({ resetSelection: true });
     });
 
     listEl.addEventListener('click', (event) => {
@@ -725,6 +866,7 @@
       const field = btn.getAttribute('data-field');
       if (action === 'copy') copyField(field);
       else if (action === 'type') typeField(field);
+      else if (action === 'type-login') typeLoginCredentials();
       else if (action === 'reveal') toggleReveal(field);
       else if (action === 'open-url') openUri(Number(btn.getAttribute('data-uri-index') || 0));
     });
@@ -741,6 +883,8 @@
         toggleReveal('cardNumber');
       } else if (currentDetail.type === 4 && currentDetail.identity && currentDetail.identity.hasSsn) {
         toggleReveal('idSsn');
+      } else if (currentDetail.type === 5 && currentDetail.sshKey && currentDetail.sshKey.hasPrivateKey) {
+        toggleReveal('sshPrivateKey');
       } else if (currentDetail.fields) {
         const hiddenIdx = currentDetail.fields.findIndex((f) => f.hidden && f.hasValue);
         if (hiddenIdx >= 0) toggleReveal(`custom:${hiddenIdx}`);
@@ -772,7 +916,10 @@
       togglePrimaryReveal,
       clearRevealed,
       getShortcuts: () => currentShortcuts,
-      getSelectedDetail: () => currentDetail,
+      getSelectedDetail: () => {
+        if (detailRenderTimer) renderSelectedDetailNow();
+        return currentDetail;
+      },
       isVisible: () => !vaultView.hidden
     };
   }

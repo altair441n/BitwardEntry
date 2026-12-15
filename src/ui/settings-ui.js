@@ -10,6 +10,7 @@
     const lockTimeoutEl = document.getElementById('pref-lock-timeout');
     const clipboardClearEl = document.getElementById('pref-clipboard-clear');
     const showFaviconsEl = document.getElementById('pref-show-favicons');
+    const showRecentsEl = document.getElementById('pref-show-recents');
     const hideAfterCopyEl = document.getElementById('pref-hide-after-copy');
     const lockOnHideEl = document.getElementById('pref-lock-on-hide');
     const settingsForm = document.getElementById('settings-form');
@@ -72,6 +73,7 @@
         lockTimeoutMinutes: Number(lockTimeoutEl.value),
         clipboardClearSeconds: Number(clipboardClearEl.value),
         showFavicons: showFaviconsEl.checked,
+        showRecents: showRecentsEl.checked,
         hideAfterCopy: hideAfterCopyEl.checked,
         lockOnHide: lockOnHideEl.checked,
         shortcuts: draftShortcuts
@@ -103,6 +105,7 @@
       pinMasterEl.value = '';
       pinInputEl.value = '';
       pinConfirmEl.value = '';
+      BWE.utils.resetPasswordToggles(settingsModalEl);
     }
 
     function open() {
@@ -117,6 +120,7 @@
       lockTimeoutEl.value = String(prefs.lockTimeoutMinutes ?? 15);
       clipboardClearEl.value = String(prefs.clipboardClearSeconds ?? 30);
       showFaviconsEl.checked = prefs.showFavicons !== false;
+      showRecentsEl.checked = prefs.showRecents !== false;
       hideAfterCopyEl.checked = Boolean(prefs.hideAfterCopy);
       lockOnHideEl.checked = Boolean(prefs.lockOnHide);
 
@@ -149,7 +153,7 @@
       persistPrefs('已恢复默认快捷键');
     });
 
-    [lockTimeoutEl, clipboardClearEl, showFaviconsEl, hideAfterCopyEl, lockOnHideEl].forEach((el) => {
+    [lockTimeoutEl, clipboardClearEl, showFaviconsEl, showRecentsEl, hideAfterCopyEl, lockOnHideEl].forEach((el) => {
       el.addEventListener('change', () => {
         persistPrefs('设置已自动保存');
       });

@@ -136,7 +136,7 @@ describe('session lifecycle, proxy helpers and preload boundary', () => {
       assert.equal(afterReset.status, 'unconfigured');
       assert.equal(storage.getAccountConfig(), null);
     } finally {
-      await fsp.rm(tempDir, { recursive: true, force: true });
+      await fsp.rm(tempDir, { recursive: true, force: true, maxRetries: 3, retryDelay: 20 });
     }
   });
 
@@ -226,7 +226,7 @@ describe('session lifecycle, proxy helpers and preload boundary', () => {
       assert.equal(session.getStatusSummary().pin.enabled, false);
       assert.equal(storage.readPinRecordSync(), null);
     } finally {
-      await fsp.rm(tempDir, { recursive: true, force: true });
+      await fsp.rm(tempDir, { recursive: true, force: true, maxRetries: 3, retryDelay: 20 });
     }
   });
 
@@ -292,7 +292,7 @@ describe('session lifecycle, proxy helpers and preload boundary', () => {
       await assert.rejects(() => session.syncNow(), /账户加密密钥已变更/);
       assert.equal(session.getStatusSummary().status, 'locked');
     } finally {
-      await fsp.rm(tempDir, { recursive: true, force: true });
+      await fsp.rm(tempDir, { recursive: true, force: true, maxRetries: 3, retryDelay: 20 });
     }
   });
 
@@ -372,5 +372,92 @@ describe('session lifecycle, proxy helpers and preload boundary', () => {
     const source = fs.readFileSync(preloadPath, 'utf8');
     assert.equal(/\bdocument\b/.test(source), false, 'preload.js must not touch document/DOM');
     assert.equal(/Object\.freeze\(/.test(source), true, 'preload.js should freeze window.services');
+  });
+
+  it('supports disabling recents ranking and typing username -> Tab -> password', async () => {
+    const tempDir = await fsp.mkdtemp(path.join(os.tmpdir(), 'bwe-prefs-type-test-'));
+    try {
+      const email = 'type@example.com';
+      const masterPass = 'MasterType#2026';
+      const kdf = { kdf: KDF_TYPE_PBKDF2, kdfIterations: 10000 };
+      const masterKey = await deriveMasterKey(masterPass, email, kdf);
+      const userSymRaw = crypto.randomBytes(64);
+      const userSymKey = splitSymmetricKey(userSymRaw);
+      const protectedKey = encryptSymmetricType2(userSymRaw, stretchMasterKey(masterKey));
+
+      const mockApi = {
+        async prelogin() { return kdf; },
+        async loginWithApiKey() { return { accessToken: 'tok', expiresAt: Date.now() + 3600_000 }; },
+        async syncVault() {
+          return {
+            profile: { key: protectedKey },
+            folders: [],
+            ciphers: [
+              {
+                id: 'a-first',
+                type: 1,
+                name: encryptSymmetricType2('Alpha', userSymKey),
+                login: {
+                  username: encryptSymmetricType2('alice', userSymKey),
+                  password: encryptSymmetricType2('Pass!123', userSymKey)
+                }
+              },
+              {
+                id: 'b-second',
+                type: 1,
+                name: encryptSymmetricType2('Beta', userSymKey),
+                login: {
+                  username: encryptSymmetricType2('bob', userSymKey),
+                  password: encryptSymmetricType2('Secret@456', userSymKey)
+                }
+              }
+            ]
+          };
+        }
+      };
+
+      const events = [];
+      const storage = createStorage({ localDir: tempDir });
+      const session = createSessionManager({
+        storage,
+        api: mockApi,
+        wrapIterations: 2000,
+        typeStepDelayMs: 0,
+        host: {
+          copyText() {},
+          hideMainWindow() {},
+          hideMainWindowTypeString(text) { events.push(['type', text]); },
+          simulateKeyboardTap(key) { events.push(['tap', key]); }
+        }
+      });
+
+      await session.configureAndUnlock({
+        serverType: 'us',
+        email,
+        clientId: 'user.type',
+        clientSecret: 'sec_type',
+        masterPassword: masterPass
+      });
+
+      // 默认启用常用置顶：复制 Beta 后 Beta 排第一
+      session.copyItemField('b-second', 'password');
+      assert.deepEqual(session.queryItems().map((i) => i.id), ['b-second', 'a-first']);
+
+      // 关闭 showRecents 后恢复按名称排序且不带 lastUsedAt
+      session.savePrefs({ ...session.getStatusSummary().prefs, showRecents: false });
+      const afterDisable = session.queryItems();
+      assert.deepEqual(afterDisable.map((i) => i.id), ['a-first', 'b-second']);
+      assert.equal(afterDisable[1].lastUsedAt, 0);
+
+      // 测试填充账密顺序：username -> tab -> password
+      await session.typeLoginCredentials('a-first');
+      assert.deepEqual(events, [
+        ['type', 'alice'],
+        ['tap', 'tab'],
+        ['type', 'Pass!123']
+      ]);
+    } finally {
+      await fsp.rm(tempDir, { recursive: true, force: true, maxRetries: 3, retryDelay: 20 });
+    }
   });
 });

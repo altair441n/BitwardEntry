@@ -49,6 +49,7 @@ function createSessionManager(deps = {}) {
   const apiClient = deps.api || api;
   const host = deps.host || {};
   const wrapIterations = deps.wrapIterations;
+  const typeStepDelayMs = Number.isFinite(deps.typeStepDelayMs) ? deps.typeStepDelayMs : 110;
 
   // 高敏状态全部锁死在闭包内部，绝不直接暴露给前端
   let status = 'unconfigured'; // unconfigured | locked | unlocked
@@ -92,6 +93,7 @@ function createSessionManager(deps = {}) {
 
   function recordItemUsage(itemId) {
     if (!itemId) return;
+    if (storage.getPrefs().showRecents === false) return;
     const prev = recents[itemId];
     recents[itemId] = {
       lastUsedAt: Date.now(),
@@ -261,6 +263,7 @@ function createSessionManager(deps = {}) {
             card: items.filter((i) => i.type === 3).length,
             note: items.filter((i) => i.type === 2).length,
             identity: items.filter((i) => i.type === 4).length,
+            ssh: items.filter((i) => i.type === 5).length,
             favorite: items.filter((i) => i.favorite).length,
             orgCount
           }
@@ -755,7 +758,11 @@ function createSessionManager(deps = {}) {
   function queryItems(options = {}) {
     if (status !== 'unlocked') return [];
     resetAutoLockTimer();
-    return searchItems(items, { ...options, recents }).map((item) => toSummary(item, recents[item.id]));
+    const showRecents = storage.getPrefs().showRecents !== false;
+    const activeRecents = showRecents ? recents : {};
+    return searchItems(items, { ...options, recents: activeRecents }).map((item) =>
+      toSummary(item, activeRecents[item.id])
+    );
   }
 
   function getItemDetail(itemId) {
@@ -882,6 +889,34 @@ function createSessionManager(deps = {}) {
     return { ok: true, label: resolved.label };
   }
 
+  async function typeLoginCredentials(itemId) {
+    if (status !== 'unlocked') throw new Error('密码库已锁定');
+    resetAutoLockTimer();
+    const item = itemsById.get(String(itemId || ''));
+    if (!item) throw new Error('条目不存在');
+    if (item.type !== 1 || !item.login || !item.login.username || !item.login.password) {
+      throw new Error('该条目缺少用户名或密码');
+    }
+    if (
+      typeof host.hideMainWindowTypeString !== 'function' ||
+      typeof host.simulateKeyboardTap !== 'function'
+    ) {
+      throw new Error('当前环境不支持填充');
+    }
+
+    const username = item.login.username;
+    const password = item.login.password;
+    recordItemUsage(item.id);
+
+    const waitStep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+    host.hideMainWindowTypeString(username);
+    if (typeStepDelayMs > 0) await waitStep(typeStepDelayMs);
+    host.simulateKeyboardTap('tab');
+    if (typeStepDelayMs > 0) await waitStep(typeStepDelayMs);
+    host.hideMainWindowTypeString(password);
+    return { ok: true };
+  }
+
   function openItemUrl(itemId, uriIndex = 0) {
     if (status !== 'unlocked') throw new Error('密码库已锁定');
     resetAutoLockTimer();
@@ -988,6 +1023,7 @@ function createSessionManager(deps = {}) {
     getItemTotp,
     copyItemField,
     typeItemField,
+    typeLoginCredentials,
     openItemUrl,
     openWebVault,
     savePrefs,

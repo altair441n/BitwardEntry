@@ -1,6 +1,6 @@
 {
   "name": "bitwardentry",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Zero-CLI Bitwarden / Vaultwarden read-only quick lookup plugin for uTools",
   "license": "MIT",
   "author": "Altair",

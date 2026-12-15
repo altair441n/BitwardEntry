@@ -53,15 +53,18 @@
             </div>
             <div class="two-col">
               <input id="setup-client-id" type="text" class="form-control" placeholder="client_id（如 user.xxxx）" required spellcheck="false">
-              <input id="setup-client-secret" type="password" class="form-control" placeholder="client_secret" required autocomplete="new-password">
+              <div class="input-with-eye">
+                <input id="setup-client-secret" type="password" class="form-control" placeholder="client_secret" required autocomplete="new-password">
+                <button type="button" class="input-eye-btn" data-toggle-password="setup-client-secret" aria-label="显示" aria-pressed="false" title="显示"></button>
+              </div>
             </div>
           </div>
 
           <div class="form-row">
             <label for="setup-master-password">主密码（仅本机解密与加密同步凭证）</label>
-            <div class="input-with-btn">
+            <div class="input-with-eye">
               <input id="setup-master-password" type="password" class="form-control" placeholder="输入 Bitwarden 主密码" required autocomplete="current-password">
-              <button type="button" class="icon-toggle-btn" data-toggle-password="setup-master-password" title="显示/隐藏主密码">显示</button>
+              <button type="button" class="input-eye-btn" data-toggle-password="setup-master-password" aria-label="显示" aria-pressed="false" title="显示"></button>
             </div>
           </div>
 
@@ -95,9 +98,9 @@
         <form id="lock-form" class="auth-form" autocomplete="off">
           <div class="form-row">
             <label id="unlock-secret-label" for="unlock-master-password">主密码</label>
-            <div class="input-with-btn">
+            <div class="input-with-eye">
               <input id="unlock-master-password" type="password" class="form-control" placeholder="输入主密码并按回车解锁" required autocomplete="current-password">
-              <button type="button" class="icon-toggle-btn" data-toggle-password="unlock-master-password" title="显示/隐藏">显示</button>
+              <button type="button" class="input-eye-btn" data-toggle-password="unlock-master-password" aria-label="显示" aria-pressed="false" title="显示"></button>
             </div>
             <p id="lock-pin-hint" class="field-hint" hidden></p>
           </div>
@@ -125,6 +128,7 @@
           <button type="button" class="cat-pill" data-category="card">支付卡 <span class="cat-count" data-count="card">0</span></button>
           <button type="button" class="cat-pill" data-category="note">笔记 <span class="cat-count" data-count="note">0</span></button>
           <button type="button" class="cat-pill" data-category="identity">身份 <span class="cat-count" data-count="identity">0</span></button>
+          <button type="button" class="cat-pill" data-category="ssh" hidden>SSH <span class="cat-count" data-count="ssh">0</span></button>
           <button type="button" class="cat-pill" data-category="favorite">收藏 <span class="cat-count" data-count="favorite">0</span></button>
         </div>
 
@@ -232,6 +236,11 @@
             </label>
 
             <label class="inline-check">
+              <input id="pref-show-recents" type="checkbox">
+              <span>置顶最近常用条目并显示「常用」标记</span>
+            </label>
+
+            <label class="inline-check">
               <input id="pref-hide-after-copy" type="checkbox">
               <span>复制字段后自动隐藏 uTools 窗口</span>
             </label>
@@ -282,10 +291,19 @@
             </div>
             <p class="field-hint">仅保存在当前设备（不随 uTools 云同步），启用或修改需复核主密码；连续输错 5 次自动清除。</p>
             <div id="settings-pin-editor" class="pin-editor">
-              <input id="settings-pin-master" type="password" class="form-control form-control-sm-full" placeholder="先输入主密码验证身份" autocomplete="current-password">
+              <div class="input-with-eye">
+                <input id="settings-pin-master" type="password" class="form-control form-control-sm-full" placeholder="先输入主密码验证身份" autocomplete="current-password">
+                <button type="button" class="input-eye-btn" data-toggle-password="settings-pin-master" aria-label="显示" aria-pressed="false" title="显示"></button>
+              </div>
               <div class="two-col">
-                <input id="settings-pin-input" type="password" class="form-control form-control-sm-full" placeholder="输入 4~32 位 PIN 码" autocomplete="new-password">
-                <input id="settings-pin-confirm" type="password" class="form-control form-control-sm-full" placeholder="再次确认 PIN 码" autocomplete="new-password">
+                <div class="input-with-eye">
+                  <input id="settings-pin-input" type="password" class="form-control form-control-sm-full" placeholder="输入 4~32 位 PIN 码" autocomplete="new-password">
+                  <button type="button" class="input-eye-btn" data-toggle-password="settings-pin-input" aria-label="显示" aria-pressed="false" title="显示"></button>
+                </div>
+                <div class="input-with-eye">
+                  <input id="settings-pin-confirm" type="password" class="form-control form-control-sm-full" placeholder="再次确认 PIN 码" autocomplete="new-password">
+                  <button type="button" class="input-eye-btn" data-toggle-password="settings-pin-confirm" aria-label="显示" aria-pressed="false" title="显示"></button>
+                </div>
               </div>
               <label class="inline-check">
                 <input id="settings-pin-persist" type="checkbox" checked>

@@ -77,6 +77,7 @@
       clientIdEl.value = '';
       clientSecretEl.value = '';
       setupMasterEl.value = '';
+      BWE.utils.resetPasswordToggles(setupView);
       updateSelfHostVisibility();
 
       if (summary && summary.hasCloudSyncDb) {
@@ -121,6 +122,7 @@
       lockAccountInfo.textContent = [email, serverLabel].filter(Boolean).join(' · ');
 
       applyLockModeUI(summary);
+      BWE.utils.resetPasswordToggles(lockView);
       setTimeout(() => unlockMasterEl.focus(), 20);
     }
 
@@ -130,6 +132,8 @@
       setupMasterEl.value = '';
       clientSecretEl.value = '';
       unlockMasterEl.value = '';
+      BWE.utils.resetPasswordToggles(setupView);
+      BWE.utils.resetPasswordToggles(lockView);
     }
 
     serverTypeEl.addEventListener('change', updateSelfHostVisibility);

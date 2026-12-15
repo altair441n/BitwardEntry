@@ -45,6 +45,13 @@ const hostBridge = {
     }
     throw new Error('当前环境不支持直接输入');
   },
+  simulateKeyboardTap(key, ...modifiers) {
+    if (typeof utools !== 'undefined' && typeof utools.simulateKeyboardTap === 'function') {
+      utools.simulateKeyboardTap(String(key || ''), ...modifiers);
+      return;
+    }
+    throw new Error('当前环境不支持模拟按键');
+  },
   openExternal(url) {
     const checked = validateOpenableUrl(url);
     if (!checked.ok) {
@@ -166,6 +173,7 @@ window.services = Object.freeze({
   getItemTotp: session.getItemTotp,
   copyItemField: session.copyItemField,
   typeItemField: session.typeItemField,
+  typeLoginCredentials: session.typeLoginCredentials,
   openItemUrl: session.openItemUrl,
   openWebVault: session.openWebVault,
   openExternalUrl,

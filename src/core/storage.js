@@ -26,6 +26,7 @@ const DEFAULT_PREFS = Object.freeze({
   hideAfterCopy: true,
   lockOnHide: false,
   showFavicons: true,
+  showRecents: true,
   shortcuts: DEFAULT_SHORTCUTS
 });
 
@@ -92,6 +93,8 @@ function sanitizePrefs(input = {}) {
       typeof input.lockOnHide === 'boolean' ? input.lockOnHide : DEFAULT_PREFS.lockOnHide,
     showFavicons:
       typeof input.showFavicons === 'boolean' ? input.showFavicons : DEFAULT_PREFS.showFavicons,
+    showRecents:
+      typeof input.showRecents === 'boolean' ? input.showRecents : DEFAULT_PREFS.showRecents,
     shortcuts: sanitizeShortcuts(input.shortcuts)
   };
 }

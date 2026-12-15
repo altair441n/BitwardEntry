@@ -127,6 +127,54 @@
     stopKeyEvent(event);
   }
 
+  const EYE_OPEN_SVG =
+    '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+    '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>' +
+    '<circle cx="12" cy="12" r="3"/>' +
+    '</svg>';
+
+  const EYE_OFF_SVG =
+    '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+    '<path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/>' +
+    '<path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/>' +
+    '<line x1="1" y1="1" x2="23" y2="23"/>' +
+    '</svg>';
+
+  function eyeIconSvg(showing) {
+    return showing ? EYE_OFF_SVG : EYE_OPEN_SVG;
+  }
+
+  function syncPasswordToggleBtn(toggle, showing) {
+    if (!toggle) return;
+    toggle.innerHTML = eyeIconSvg(showing);
+    toggle.setAttribute('aria-pressed', String(showing));
+    toggle.setAttribute('aria-label', showing ? '隐藏' : '显示');
+    toggle.title = showing ? '隐藏' : '显示';
+  }
+
+  function resetPasswordToggles(root = document) {
+    if (!root || typeof root.querySelectorAll !== 'function') return;
+    root.querySelectorAll('[data-toggle-password]').forEach((toggle) => {
+      const inputId = toggle.getAttribute('data-toggle-password');
+      const input = document.getElementById(inputId);
+      if (input && input.type !== 'password') {
+        input.type = 'password';
+      }
+      syncPasswordToggleBtn(toggle, false);
+    });
+  }
+
+  function formatColorizedSecretHtml(value) {
+    return Array.from(String(value ?? ''))
+      .map((ch) => {
+        const escaped = escapeHtml(ch);
+        if (/[0-9]/.test(ch)) return `<span class="pw-digit">${escaped}</span>`;
+        if (/[A-Za-z\s]/.test(ch)) return escaped;
+        return `<span class="pw-symbol">${escaped}</span>`;
+      })
+      .join('');
+  }
+
   function bindModalDismissers() {
     window.addEventListener('keydown', (event) => {
       if (!escConsumed || !isEscapeKey(event)) return;
@@ -159,10 +207,12 @@
       const inputId = toggle.getAttribute('data-toggle-password');
       const input = document.getElementById(inputId);
       if (!input) return;
-      const showing = input.type === 'text';
-      input.type = showing ? 'password' : 'text';
-      toggle.textContent = showing ? '显示' : '隐藏';
+      const nextShowing = input.type === 'password';
+      input.type = nextShowing ? 'text' : 'password';
+      syncPasswordToggleBtn(toggle, nextShowing);
     });
+
+    resetPasswordToggles(document);
   }
 
   function formatSyncTime(timestamp, fromCache) {
@@ -194,6 +244,9 @@
     if (type === 4) {
       return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>';
     }
+    if (type === 5) {
+      return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>';
+    }
     return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/></svg>';
   }
 
@@ -201,6 +254,7 @@
     if (type === 3) return 'type-card';
     if (type === 2) return 'type-note';
     if (type === 4) return 'type-identity';
+    if (type === 5) return 'type-ssh';
     return 'type-login';
   }
 
@@ -208,6 +262,7 @@
     if (type === 3) return '支付卡';
     if (type === 2) return '安全笔记';
     if (type === 4) return '身份信息';
+    if (type === 5) return 'SSH 密钥';
     return '登录';
   }
 
@@ -285,24 +340,23 @@
     }
   }
 
-  function cardBrandBannerHtml(brandKey, brandLabel) {
+  function cardBrandIconHtml(brandKey) {
     if (brandKey === 'mastercard') {
-      return `<span class="card-brand-mark"><svg viewBox="0 0 32 20" aria-hidden="true"><circle cx="12" cy="10" r="8" fill="#eb001b"/><circle cx="20" cy="10" r="8" fill="#f79e1b" fill-opacity="0.88"/></svg><span>${escapeHtml(brandLabel || 'Mastercard')}</span></span>`;
+      return '<svg viewBox="0 0 32 20" aria-hidden="true"><circle cx="12" cy="10" r="8" fill="#eb001b"/><circle cx="20" cy="10" r="8" fill="#f79e1b" fill-opacity="0.88"/></svg>';
     }
-    if (brandKey === 'unionpay') {
-      return `<span class="card-brand-mark">${unionPaySvg(30, 20)}<span>${escapeHtml(brandLabel || '银联 UnionPay')}</span></span>`;
-    }
-    if (brandKey === 'visa') {
-      return `<span class="card-brand-mark">${visaSvg(30, 20, false)}</span>`;
-    }
-    if (brandKey === 'jcb') {
-      return `<span class="card-brand-mark">${jcbSvg(30, 20)}<span>${escapeHtml(brandLabel || 'JCB')}</span></span>`;
-    }
-    return `<span class="card-brand-mark"><span>${escapeHtml(brandLabel || '支付卡')}</span></span>`;
+    if (brandKey === 'unionpay') return unionPaySvg(30, 20);
+    if (brandKey === 'visa') return visaSvg(30, 20, false);
+    if (brandKey === 'amex') return amexSvg(30, 20);
+    if (brandKey === 'jcb') return jcbSvg(30, 20);
+    if (brandKey === 'discover') return discoverSvg(30, 20);
+    return '';
   }
 
   BWE.utils = {
     escapeHtml,
+    eyeIconSvg,
+    formatColorizedSecretHtml,
+    resetPasswordToggles,
     applyDarkMode,
     initDarkMode,
     modKeyLabel,
@@ -321,6 +375,6 @@
     itemTypeClass,
     itemTypeName,
     cardBrandMiniHtml,
-    cardBrandBannerHtml
+    cardBrandIconHtml
   };
 })(window);

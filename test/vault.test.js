@@ -153,6 +153,7 @@ describe('vault decryption, projection and search', () => {
     assert.equal(searchItems(items, { query: 'ci-deploy' })[0].id, 'item-login');
     assert.equal(searchItems(items, { category: 'card' }).length, 1);
     assert.equal(searchItems(items, { category: 'favorite' }).length, 1);
+    assert.deepEqual(searchItems(items, { folderId: '__none__' }).map((i) => i.id), ['item-org', 'item-card']);
     // 隐藏自定义字段的值不参与明文搜索泄露
     assert.equal(searchItems(items, { query: '998877' }).length, 0);
 
@@ -190,5 +191,42 @@ describe('vault decryption, projection and search', () => {
     });
     // favorite ('item-login') stays first, then recently used ('item-org'), then remaining ('item-card')
     assert.deepEqual(ranked.map((i) => i.id), ['item-login', 'item-org', 'item-card']);
+  });
+
+  it('decrypts and searches Bitwarden Type 5 SSH key items while keeping privateKey masked in detail', () => {
+    const userKey = splitSymmetricKey(crypto.randomBytes(64));
+    const syncData = {
+      profile: { organizations: [] },
+      folders: [],
+      ciphers: [
+        {
+          id: 'item-ssh',
+          type: 5,
+          name: encryptSymmetricType2('Prod Deploy Key', userKey),
+          sshKey: {
+            publicKey: encryptSymmetricType2('ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAITestKey deploy@prod', userKey),
+            privateKey: encryptSymmetricType2('-----BEGIN OPENSSH PRIVATE KEY-----\nSECRET\n-----END OPENSSH PRIVATE KEY-----', userKey),
+            keyFingerprint: encryptSymmetricType2('SHA256:abcdef123456', userKey)
+          }
+        }
+      ]
+    };
+
+    const { items } = decryptVaultPayload(syncData, userKey);
+    assert.equal(items.length, 1);
+    const ssh = items[0];
+    assert.equal(ssh.type, 5);
+
+    const detail = toDetail(ssh);
+    assert.equal(detail.sshKey.keyFingerprint, 'SHA256:abcdef123456');
+    assert.equal(detail.sshKey.hasPrivateKey, true);
+    assert.equal(detail.sshKey.privateKey, undefined);
+
+    assert.equal(getFieldValue(ssh, 'sshPublicKey').value.startsWith('ssh-ed25519 '), true);
+    assert.equal(getFieldValue(ssh, 'sshPrivateKey').sensitive, true);
+    assert.equal(searchItems(items, { category: 'ssh' }).length, 1);
+    assert.equal(searchItems(items, { query: 'abcdef123456' })[0].id, 'item-ssh');
+    // 私钥内容不参与明文搜索
+    assert.equal(searchItems(items, { query: 'OPENSSH PRIVATE' }).length, 0);
   });
 });

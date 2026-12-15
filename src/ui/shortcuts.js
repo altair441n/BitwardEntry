@@ -32,13 +32,13 @@
 
       if (event.key === 'ArrowDown') {
         event.preventDefault();
-        ctx.vaultUI.moveSelection(1);
+        ctx.vaultUI.moveSelection(1, { deferDetail: Boolean(event.repeat) });
         return;
       }
 
       if (event.key === 'ArrowUp') {
         event.preventDefault();
-        ctx.vaultUI.moveSelection(-1);
+        ctx.vaultUI.moveSelection(-1, { deferDetail: Boolean(event.repeat) });
         return;
       }
 

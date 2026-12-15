@@ -5,6 +5,10 @@
 <h1 align="center">BitwardEntry</h1>
 
 <p align="center">
+  <sub>/ˌbɪt.wɔːrˈdɛn.tri/ · Bitwarden + Entry</sub>
+</p>
+
+<p align="center">
   <a href="./README.md">简体中文</a> | English
 </p>
 
@@ -15,12 +19,12 @@ A zero-CLI, read-only quick lookup [uTools](https://www.u-tools.cn/) plugin for 
 - **Zero CLI & Read-Only**: Pure local Node.js + WASM decryption (`PBKDF2-SHA256` and `Argon2id`) supporting Bitwarden US (`.com`), EU (`.eu`), self-hosted Vaultwarden, and organization-shared items—strictly read-only without modifying remote data.
 - **Master Password Stays Local**: Authenticates with Personal API Key (`client_id` + `client_secret`), compatible with any 2FA setup. Your master password never leaves your device; encrypted API credentials and preferences sync via `utools.db`, while the encrypted vault cache stays in the local plugin data directory for instant unlock and offline lookup.
 - **Full Item Coverage**:
-  - **Logins**: Username, masked/revealable password, live TOTP / Steam Guard countdown, and one-click URL open or copy.
-  - **Payment Cards**: Visual card preview, cardholder name, card number (whitespace stripped on copy), expiration date, and CVV.
-  - **Custom Fields, Secure Notes & Identities**: Text, hidden, and boolean fields with `Cmd/Ctrl + 1~9` quick-copy shortcuts.
+  - **Logins**: Username, masked/revealable password with character colorization, live TOTP / Steam Guard countdown, one-click fill (`username → Tab → password`), and one-click URL open or copy.
+  - **Payment Cards**: Visual card preview, cardholder name, card number (whitespace stripped on copy, direct typing supported), expiration date, and CVV (direct typing supported).
+  - **Custom Fields, Secure Notes, Identities & SSH Keys**: Text, hidden (with direct typing and character colorization), and boolean fields with `Cmd/Ctrl + 1~9` quick-copy shortcuts; read-only viewing and copying for Bitwarden SSH keys (fingerprint, public key, and masked private key).
 - **Keyboard-First Workflow & Fast Search**:
   - 8 customizable shortcuts synced with uTools: `Enter` copy primary field, `Cmd/Ctrl + U` copy username, `Cmd/Ctrl + T` copy TOTP/CVV, `Cmd/Ctrl + E` toggle reveal, `Cmd/Ctrl + G` / `Cmd/Ctrl + Shift + G` open or copy URL, `Cmd/Ctrl + Shift + V` type primary field directly, `Cmd/Ctrl + R` sync now, and `Cmd/Ctrl + L` lock immediately.
-  - Supports Chinese Pinyin / initials search, local recent-item boosting, optional website favicons (skipping private/local hosts), and local-only PIN unlock (auto-wipes after 5 failed attempts).
+  - Supports Chinese Pinyin / initials search, folder filtering (including No Folder), optional local recent-item boosting, optional website favicons (skipping private/local hosts), and local-only PIN unlock (auto-wipes after 5 failed attempts).
 - **Security & Proxy Support**: Auto-clears clipboard after copying sensitive fields (default 30s), auto-locks on timeout or window hide, and inherits macOS / Windows system proxy and uTools proxy settings.
 
 ## Quick Triggers

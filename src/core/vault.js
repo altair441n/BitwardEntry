@@ -17,7 +17,8 @@ const ITEM_TYPE = Object.freeze({
   LOGIN: 1,
   NOTE: 2,
   CARD: 3,
-  IDENTITY: 4
+  IDENTITY: 4,
+  SSH_KEY: 5
 });
 
 const FIELD_TYPE = Object.freeze({
@@ -104,8 +105,8 @@ function detectCardBrand(rawBrand, rawNumber) {
 
   if (brandStr.includes('visa')) return { key: 'visa', label: 'Visa' };
   if (brandStr.includes('master')) return { key: 'mastercard', label: 'Mastercard' };
-  if (brandStr.includes('unionpay') || brandStr.includes('银联')) return { key: 'unionpay', label: '银联 UnionPay' };
-  if (brandStr.includes('amex') || brandStr.includes('american express')) return { key: 'amex', label: 'American Express' };
+  if (brandStr.includes('unionpay') || brandStr.includes('银联')) return { key: 'unionpay', label: 'UnionPay' };
+  if (brandStr.includes('amex') || brandStr.includes('american express')) return { key: 'amex', label: 'Amex' };
   if (brandStr.includes('jcb')) return { key: 'jcb', label: 'JCB' };
   if (brandStr.includes('discover')) return { key: 'discover', label: 'Discover' };
   if (brandStr.includes('diners')) return { key: 'diners', label: 'Diners Club' };
@@ -116,8 +117,8 @@ function detectCardBrand(rawBrand, rawNumber) {
     if (/^(5[1-5]|222[1-9]|22[3-9]\d|2[3-6]\d{2}|27[01]\d|2720)/.test(digits)) {
       return { key: 'mastercard', label: rawBrand || 'Mastercard' };
     }
-    if (/^62/.test(digits)) return { key: 'unionpay', label: rawBrand || '银联 UnionPay' };
-    if (/^3[47]/.test(digits)) return { key: 'amex', label: rawBrand || 'American Express' };
+    if (/^62/.test(digits)) return { key: 'unionpay', label: rawBrand || 'UnionPay' };
+    if (/^3[47]/.test(digits)) return { key: 'amex', label: rawBrand || 'Amex' };
     if (/^35(2[89]|[3-8]\d)/.test(digits)) return { key: 'jcb', label: rawBrand || 'JCB' };
     if (/^(6011|65|64[4-9])/.test(digits)) return { key: 'discover', label: rawBrand || 'Discover' };
   }
@@ -247,7 +248,8 @@ function decryptVaultPayload(syncData, userSymKey) {
         fields,
         login: null,
         card: null,
-        identity: null
+        identity: null,
+        sshKey: null
       };
 
       if (type === ITEM_TYPE.LOGIN) {
@@ -317,6 +319,13 @@ function decryptVaultPayload(syncData, userSymKey) {
           licenseNumber: safeDecrypt(pick(idObj, 'licenseNumber', 'LicenseNumber'), itemKey),
           address: addressParts.join(', ')
         };
+      } else if (type === ITEM_TYPE.SSH_KEY) {
+        const sshObj = pick(cipher, 'sshKey', 'SshKey') || {};
+        item.sshKey = {
+          privateKey: safeDecrypt(pick(sshObj, 'privateKey', 'PrivateKey'), itemKey),
+          publicKey: safeDecrypt(pick(sshObj, 'publicKey', 'PublicKey'), itemKey),
+          keyFingerprint: safeDecrypt(pick(sshObj, 'keyFingerprint', 'KeyFingerprint'), itemKey)
+        };
       }
 
       items.push(item);
@@ -352,6 +361,11 @@ function buildSubtitle(item) {
   }
   if (item.type === ITEM_TYPE.IDENTITY && item.identity) {
     return item.identity.fullName || item.identity.email || item.identity.phone || '身份信息';
+  }
+  if (item.type === ITEM_TYPE.SSH_KEY && item.sshKey) {
+    if (item.sshKey.keyFingerprint) return item.sshKey.keyFingerprint;
+    if (item.sshKey.publicKey) return item.sshKey.publicKey.replace(/\s+/g, ' ').slice(0, 48);
+    return 'SSH 密钥';
   }
   if (item.notes) {
     return item.notes.replace(/\s+/g, ' ').slice(0, 48);
@@ -408,7 +422,8 @@ function toDetail(item) {
     })),
     login: null,
     card: null,
-    identity: null
+    identity: null,
+    sshKey: null
   };
 
   if (item.login) {
@@ -450,6 +465,14 @@ function toDetail(item) {
       hasPassportNumber: Boolean(item.identity.passportNumber),
       hasLicenseNumber: Boolean(item.identity.licenseNumber),
       address: item.identity.address
+    };
+  }
+
+  if (item.sshKey) {
+    detail.sshKey = {
+      publicKey: item.sshKey.publicKey,
+      keyFingerprint: item.sshKey.keyFingerprint,
+      hasPrivateKey: Boolean(item.sshKey.privateKey)
     };
   }
 
@@ -519,6 +542,18 @@ function getFieldValue(item, fieldKey) {
     }
   }
 
+  if (item.sshKey) {
+    if (key === 'sshPublicKey' && item.sshKey.publicKey) {
+      return { value: item.sshKey.publicKey, sensitive: false, label: '公钥' };
+    }
+    if (key === 'sshFingerprint' && item.sshKey.keyFingerprint) {
+      return { value: item.sshKey.keyFingerprint, sensitive: false, label: '指纹' };
+    }
+    if (key === 'sshPrivateKey' && item.sshKey.privateKey) {
+      return { value: item.sshKey.privateKey, sensitive: true, label: '私钥' };
+    }
+  }
+
   if (key.startsWith('custom:')) {
     const idx = Number(key.slice(7));
     const field = item.fields[idx];
@@ -551,6 +586,11 @@ function getPrimaryFieldKey(item) {
     if (item.identity.email) return 'idEmail';
     if (item.identity.phone) return 'idPhone';
     if (item.identity.fullName) return 'idFullName';
+  }
+  if (item.type === ITEM_TYPE.SSH_KEY && item.sshKey) {
+    if (item.sshKey.publicKey) return 'sshPublicKey';
+    if (item.sshKey.keyFingerprint) return 'sshFingerprint';
+    if (item.sshKey.privateKey) return 'sshPrivateKey';
   }
   if (item.fields && item.fields.length > 0 && item.fields[0].value) {
     return 'custom:0';
@@ -585,6 +625,9 @@ function scoreItem(item, tokens) {
     ? `${item.identity.fullName} ${item.identity.email} ${item.identity.phone} ${item.identity.company}`
     : '';
   const idMeta = idMetaRaw.toLowerCase();
+  const sshMeta = item.sshKey
+    ? `${item.sshKey.keyFingerprint} ${item.sshKey.publicKey}`.toLowerCase()
+    : '';
   const customMetaRaw = item.fields
     .map((f) => (f.hidden ? f.name : `${f.name} ${f.value}`))
     .join(' ');
@@ -602,6 +645,7 @@ function scoreItem(item, tokens) {
     if (userLower.includes(token)) matched = Math.max(matched, 35);
     if (cardMeta.includes(token) || matchesPinyin(cardMetaRaw, token)) matched = Math.max(matched, 35);
     if (idMeta.includes(token) || matchesPinyin(idMetaRaw, token)) matched = Math.max(matched, 30);
+    if (sshMeta.includes(token)) matched = Math.max(matched, 30);
     if (customMeta.includes(token) || matchesPinyin(customMetaRaw, token)) matched = Math.max(matched, 25);
     if (
       folderLower.includes(token) ||
@@ -635,7 +679,12 @@ function searchItems(items, options = {}) {
     if (category === 'card' && item.type !== ITEM_TYPE.CARD) continue;
     if (category === 'note' && item.type !== ITEM_TYPE.NOTE) continue;
     if (category === 'identity' && item.type !== ITEM_TYPE.IDENTITY) continue;
-    if (folderId && item.folderId !== folderId) continue;
+    if (category === 'ssh' && item.type !== ITEM_TYPE.SSH_KEY) continue;
+    if (folderId === '__none__') {
+      if (item.folderId) continue;
+    } else if (folderId && item.folderId !== folderId) {
+      continue;
+    }
 
     const score = scoreItem(item, tokens);
     if (score > 0) {
