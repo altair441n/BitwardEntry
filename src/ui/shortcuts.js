@@ -3,6 +3,24 @@
 
   const BWE = (global.BWE = global.BWE || {});
 
+  function runAfterModifiersReleased(fn) {
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      window.removeEventListener('keyup', onKeyUp, true);
+      clearTimeout(fallbackTimer);
+      setTimeout(fn, 60);
+    };
+    const onKeyUp = (e) => {
+      if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+        finish();
+      }
+    };
+    window.addEventListener('keyup', onKeyUp, true);
+    const fallbackTimer = setTimeout(finish, 450);
+  }
+
   function bindShortcuts(ctx) {
     window.addEventListener('keydown', (event) => {
       const openModalId = BWE.utils.getOpenModalId();
@@ -121,7 +139,7 @@
 
       if (pressedCombo && pressedCombo === shortcuts.typePrimary) {
         event.preventDefault();
-        ctx.vaultUI.typeField('primary');
+        runAfterModifiersReleased(() => ctx.vaultUI.typeField('primary'));
         return;
       }
 
