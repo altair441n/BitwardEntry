@@ -334,6 +334,10 @@
       const opt = selectEl.options[selectEl.selectedIndex] || selectEl.options[0];
       valueSpan.textContent = opt ? opt.textContent : '';
       trigger.disabled = Boolean(selectEl.disabled);
+      wrapper.hidden = Boolean(selectEl.hidden);
+      if (selectEl.hidden && isOpen) {
+        close({ restoreFocus: false });
+      }
       if (selectEl.title) {
         trigger.title = selectEl.title;
       } else {

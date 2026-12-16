@@ -27,7 +27,7 @@ const {
 } = require('./vault');
 
 const PIN_MAX_ATTEMPTS = 5;
-const MAX_RECENTS = 50;
+const MAX_RECENTS = 5;
 
 function buildServerKey(serverConfig, email) {
   return `${serverConfig.serverType}|${serverConfig.apiBase}|${email}`;

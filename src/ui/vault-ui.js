@@ -208,11 +208,13 @@
       }
 
       const folders = summary?.folders || [];
+      const hasFolders = folders.length > 0;
+      folderFilterEl.hidden = !hasFolders;
       const prev = folderFilterEl.value;
       folderFilterEl.innerHTML = '<option value="">全部文件夹</option>' +
         folders.map((f) => `<option value="${escapeHtml(f.id)}">${escapeHtml(f.name)}</option>`).join('') +
         '<option value="__none__">无文件夹</option>';
-      if (prev === '__none__' || folders.some((f) => f.id === prev)) {
+      if (hasFolders && (prev === '__none__' || folders.some((f) => f.id === prev))) {
         folderFilterEl.value = prev;
       } else {
         folderFilterEl.value = '';
@@ -811,6 +813,7 @@
       if (!selectedId) return;
       try {
         const res = ctx.services.copyItemField(selectedId, fieldKey, options);
+        refreshList({ resetSelection: false });
         const clearNote = res.clearAfterSeconds > 0 ? `（${res.clearAfterSeconds}秒后清空）` : '';
         showToast(`已复制${res.label}${clearNote}`);
       } catch (err) {
@@ -822,6 +825,7 @@
       if (!selectedId) return;
       try {
         const res = ctx.services.typeItemField(selectedId, fieldKey);
+        refreshList({ resetSelection: false });
         showToast(`已直接输入${res.label}`);
       } catch (err) {
         showToast(err.message || '直接输入失败', { isError: true });
@@ -832,6 +836,7 @@
       if (!selectedId) return;
       try {
         await ctx.services.typeLoginCredentials(selectedId);
+        refreshList({ resetSelection: false });
         showToast('已依次输入用户名和密码');
       } catch (err) {
         showToast(err.message || '填充失败', { isError: true });
