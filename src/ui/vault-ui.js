@@ -1058,6 +1058,7 @@
       setFilters,
       setCategory,
       cycleCategory,
+      getQuery: () => currentQuery,
       setQuery,
       refreshList,
       updateHeaderMeta,

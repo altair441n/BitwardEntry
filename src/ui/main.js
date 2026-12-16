@@ -26,13 +26,21 @@
       onUnlocked,
       openSettings,
       lockNow,
-      focusSearch
+      focusSearch,
+      hasSearchQuery,
+      clearSearch
     };
 
     ctx.authUI = BWE.createAuthUI(ctx);
     ctx.vaultUI = BWE.createVaultUI(ctx);
     ctx.settingsUI = BWE.createSettingsUI(ctx);
     BWE.bindShortcuts(ctx);
+
+    BWE.utils.setModalCloseHandler(() => {
+      if (ctx.vaultUI.isVisible() && !BWE.utils.getOpenModalId()) {
+        focusSearch({ select: false });
+      }
+    });
 
     if (!hasNativeSubInput && fallbackBar && fallbackInput) {
       fallbackBar.hidden = false;
@@ -61,12 +69,14 @@
       }
     }
 
-    function focusSearch() {
+    function focusSearch({ select = true } = {}) {
       if (hasNativeSubInput) {
-        services.subInputFocus();
+        services.subInputFocus(select);
       } else if (fallbackInput) {
         fallbackInput.focus();
-        fallbackInput.select();
+        if (select) {
+          fallbackInput.select();
+        }
       }
     }
 
@@ -77,6 +87,21 @@
       } else if (fallbackInput) {
         fallbackInput.value = value;
       }
+    }
+
+    function hasSearchQuery() {
+      if (ctx.vaultUI && typeof ctx.vaultUI.getQuery === 'function' && ctx.vaultUI.getQuery()) {
+        return true;
+      }
+      return Boolean(!hasNativeSubInput && fallbackInput && fallbackInput.value);
+    }
+
+    function clearSearch() {
+      setSearchInputValue('');
+      if (ctx.vaultUI) {
+        ctx.vaultUI.setQuery('');
+      }
+      focusSearch({ select: false });
     }
 
     function applyPendingFeature() {
@@ -190,6 +215,12 @@
     services.onPluginOut(() => {
       // 离开插件窗口时立即把展开的明文密码/卡号/CVV 重新打码
       ctx.vaultUI.clearRevealed();
+    });
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState !== 'visible') return;
+      if (!ctx.vaultUI.isVisible() || BWE.utils.getOpenModalId()) return;
+      focusSearch({ select: false });
     });
 
     // 首次启动渲染

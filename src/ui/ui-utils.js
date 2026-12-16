@@ -101,11 +101,24 @@
     }
   }
 
+  let modalCloseHandler = null;
+
+  function setModalCloseHandler(handler) {
+    modalCloseHandler = typeof handler === 'function' ? handler : null;
+  }
+
   function closeModal(modalId) {
     closeActiveCustomSelect();
     const el = document.getElementById(modalId);
-    if (!el) return;
+    if (!el || el.hidden) return;
     el.hidden = true;
+    if (modalCloseHandler) {
+      queueMicrotask(() => {
+        if (!getOpenModalId()) {
+          modalCloseHandler(modalId);
+        }
+      });
+    }
   }
 
   function getOpenModalId() {
@@ -779,6 +792,7 @@
     openModal,
     closeModal,
     closeAllModals,
+    setModalCloseHandler,
     getOpenModalId,
     isEscapeKey,
     consumeEscapeEvent,

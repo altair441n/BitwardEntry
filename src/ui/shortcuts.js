@@ -23,10 +23,17 @@
 
   function bindShortcuts(ctx) {
     window.addEventListener('keydown', (event) => {
+      if (event.isComposing || !BWE.utils.isEscapeKey(event)) return;
       const openModalId = BWE.utils.getOpenModalId();
-      if (!openModalId || !BWE.utils.isEscapeKey(event)) return;
-      BWE.utils.consumeEscapeEvent(event);
-      BWE.utils.closeModal(openModalId);
+      if (openModalId) {
+        BWE.utils.consumeEscapeEvent(event);
+        BWE.utils.closeModal(openModalId);
+        return;
+      }
+      if (ctx.vaultUI.isVisible() && ctx.hasSearchQuery && ctx.hasSearchQuery()) {
+        BWE.utils.consumeEscapeEvent(event);
+        ctx.clearSearch();
+      }
     }, true);
 
     document.addEventListener('keydown', (event) => {
