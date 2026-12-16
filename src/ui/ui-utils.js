@@ -162,10 +162,12 @@
 
   function syncPasswordToggleBtn(toggle, showing) {
     if (!toggle) return;
+    const label = showing ? '隐藏' : '显示';
     toggle.innerHTML = eyeIconSvg(showing);
     toggle.setAttribute('aria-pressed', String(showing));
-    toggle.setAttribute('aria-label', showing ? '隐藏' : '显示');
-    toggle.title = showing ? '隐藏' : '显示';
+    toggle.setAttribute('aria-label', label);
+    toggle.setAttribute('data-tip', label);
+    if (BWE.tip && typeof BWE.tip.refreshTip === 'function') BWE.tip.refreshTip();
   }
 
   function resetPasswordToggles(root = document) {
@@ -351,10 +353,11 @@
       if (selectEl.hidden && isOpen) {
         close({ restoreFocus: false });
       }
-      if (selectEl.title) {
-        trigger.title = selectEl.title;
+      const tipText = selectEl.getAttribute('data-tip') || selectEl.title;
+      if (tipText) {
+        trigger.setAttribute('data-tip', tipText);
       } else {
-        trigger.removeAttribute('title');
+        trigger.removeAttribute('data-tip');
       }
       if (isOpen) {
         renderMenu();

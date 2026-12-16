@@ -8,6 +8,7 @@
     if (!services) return;
 
     BWE.utils.initDarkMode();
+    if (BWE.tip && typeof BWE.tip.bindAppTips === 'function') BWE.tip.bindAppTips();
     BWE.utils.bindModalDismissers();
 
     const fallbackBar = document.getElementById('fallback-search-bar');

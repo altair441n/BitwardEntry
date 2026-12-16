@@ -160,9 +160,9 @@
       const mod = modKeyLabel();
       const syncKbd = kbdFor('sync');
       const lockKbd = kbdFor('lock');
-      btnSync.title = syncKbd ? `同步密码库 (${syncKbd})` : '同步密码库';
-      btnSettings.title = `设置 (${mod},)`;
-      btnLock.title = lockKbd ? `锁定密码库 (${lockKbd})` : '锁定密码库';
+      btnSync.setAttribute('data-tip', syncKbd ? `同步密码库 (${syncKbd})` : '同步密码库');
+      btnSettings.setAttribute('data-tip', `设置 (${mod},)`);
+      btnLock.setAttribute('data-tip', lockKbd ? `锁定密码库 (${lockKbd})` : '锁定密码库');
 
       const hints = [
         [`${mod}F`, '搜索'],
@@ -231,7 +231,7 @@
       if (!folderFilterEl) return;
       const opt = folderFilterEl.options[folderFilterEl.selectedIndex];
       const val = folderFilterEl.value;
-      folderFilterEl.title = val && opt ? `文件夹：${opt.textContent}` : '按文件夹筛选';
+      folderFilterEl.setAttribute('data-tip', val && opt ? `文件夹：${opt.textContent}` : '按文件夹筛选');
       BWE.utils.syncCustomSelect(folderFilterEl);
     }
 
