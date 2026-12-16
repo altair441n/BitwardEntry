@@ -138,6 +138,7 @@
       const opt = folderFilterEl.options[folderFilterEl.selectedIndex];
       const val = folderFilterEl.value;
       folderFilterEl.title = val && opt ? `文件夹：${opt.textContent}` : '按文件夹筛选';
+      BWE.utils.syncCustomSelect(folderFilterEl);
     }
 
     function renderListIconHtml(it, extraClass = '') {
@@ -764,6 +765,7 @@
     }
 
     function hide() {
+      BWE.utils.closeActiveCustomSelect();
       clearDetailRenderTimer();
       stopTotpTimer();
       revealedMap.clear();

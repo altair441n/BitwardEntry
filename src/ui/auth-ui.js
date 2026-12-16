@@ -69,6 +69,7 @@
         const srv = summary.account.server;
         if (srv) {
           serverTypeEl.value = srv.serverType || 'us';
+          BWE.utils.syncCustomSelect(serverTypeEl);
           serverUrlEl.value = srv.serverType === 'self' ? (srv.serverUrl || '') : '';
           allowHttpEl.checked = Boolean(srv.allowInsecureLocalHttp);
         }
@@ -127,6 +128,7 @@
     }
 
     function hideAll() {
+      BWE.utils.closeActiveCustomSelect();
       setupView.hidden = true;
       lockView.hidden = true;
       setupMasterEl.value = '';

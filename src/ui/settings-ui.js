@@ -32,6 +32,7 @@
     let recordingAction = null;
 
     function switchTab(tabName) {
+      BWE.utils.closeActiveCustomSelect();
       stopShortcutRecording();
       settingsTabsEl.querySelectorAll('.seg-tab').forEach((btn) => {
         const active = btn.getAttribute('data-settings-tab') === tabName;
@@ -119,6 +120,8 @@
       const prefs = summary?.prefs || {};
       lockTimeoutEl.value = String(prefs.lockTimeoutMinutes ?? 15);
       clipboardClearEl.value = String(prefs.clipboardClearSeconds ?? 30);
+      BWE.utils.syncCustomSelect(lockTimeoutEl);
+      BWE.utils.syncCustomSelect(clipboardClearEl);
       showFaviconsEl.checked = prefs.showFavicons !== false;
       showRecentsEl.checked = prefs.showRecents !== false;
       hideAfterCopyEl.checked = Boolean(prefs.hideAfterCopy);
