@@ -47,10 +47,96 @@
     let detailRenderTimer = null;
     let faviconBaseUrl = '';
     let currentShortcuts = { ...(ctx.services.DEFAULT_SHORTCUTS || {}) };
+    const FAVICON_FAIL_CACHE_KEY = 'bwe_favicon_fail_cache_v1';
+    const FAVICON_FAIL_CACHE_MAX = 300;
+    const FAVICON_FAIL_TTLS_MS = [
+      60 * 60 * 1000,
+      24 * 60 * 60 * 1000,
+      7 * 24 * 60 * 60 * 1000
+    ];
     const failedFaviconHosts = new Set();
+    const loadedFaviconHosts = new Set();
+    const faviconFailCache = new Map(); // host -> { count, until }
     let revealedMap = new Map(); // fieldKey -> plainValue (仅当前条目有效，切换/锁定即清)
     let totpTimer = null;
     let syncing = false;
+
+    function loadFaviconFailCache(baseUrl) {
+      faviconFailCache.clear();
+      if (!baseUrl) return;
+      try {
+        const raw = window.localStorage.getItem(FAVICON_FAIL_CACHE_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (!parsed || parsed.baseUrl !== baseUrl || !parsed.hosts || typeof parsed.hosts !== 'object') return;
+        const now = Date.now();
+        const maxKeepMs = 14 * 24 * 60 * 60 * 1000;
+        for (const [host, entry] of Object.entries(parsed.hosts)) {
+          if (!entry || typeof entry.until !== 'number' || typeof entry.count !== 'number') continue;
+          if (now - entry.until > maxKeepMs) continue;
+          faviconFailCache.set(host, { count: Math.max(1, entry.count), until: entry.until });
+        }
+      } catch (_) {}
+    }
+
+    function saveFaviconFailCache() {
+      if (!faviconBaseUrl) return;
+      try {
+        const entries = Array.from(faviconFailCache.entries());
+        if (entries.length > FAVICON_FAIL_CACHE_MAX) {
+          entries.sort((a, b) => a[1].until - b[1].until);
+          const overflow = entries.length - FAVICON_FAIL_CACHE_MAX;
+          for (let i = 0; i < overflow; i += 1) {
+            faviconFailCache.delete(entries[i][0]);
+          }
+        }
+        const hosts = {};
+        faviconFailCache.forEach((val, key) => {
+          hosts[key] = val;
+        });
+        window.localStorage.setItem(FAVICON_FAIL_CACHE_KEY, JSON.stringify({
+          baseUrl: faviconBaseUrl,
+          hosts
+        }));
+      } catch (_) {}
+    }
+
+    function clearFaviconFailCache() {
+      failedFaviconHosts.clear();
+      faviconFailCache.clear();
+      try {
+        window.localStorage.removeItem(FAVICON_FAIL_CACHE_KEY);
+      } catch (_) {}
+    }
+
+    function isFaviconFailed(host) {
+      if (!host) return false;
+      if (failedFaviconHosts.has(host)) return true;
+      const entry = faviconFailCache.get(host);
+      return Boolean(entry && entry.until > Date.now());
+    }
+
+    function recordFaviconFailure(host) {
+      if (!host || failedFaviconHosts.has(host)) return;
+      failedFaviconHosts.add(host);
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+      const prev = faviconFailCache.get(host);
+      const nextCount = (prev ? prev.count : 0) + 1;
+      const ttlIdx = Math.min(nextCount - 1, FAVICON_FAIL_TTLS_MS.length - 1);
+      faviconFailCache.set(host, {
+        count: nextCount,
+        until: Date.now() + FAVICON_FAIL_TTLS_MS[ttlIdx]
+      });
+      saveFaviconFailCache();
+    }
+
+    function clearFaviconFailure(host) {
+      if (!host) return;
+      failedFaviconHosts.delete(host);
+      if (faviconFailCache.delete(host)) {
+        saveFaviconFailCache();
+      }
+    }
 
     function stopTotpTimer() {
       if (totpTimer) {
@@ -91,7 +177,13 @@
     }
 
     function updateHeaderMeta(summary) {
-      faviconBaseUrl = summary?.faviconBaseUrl || '';
+      const nextFaviconBaseUrl = summary?.faviconBaseUrl || '';
+      if (nextFaviconBaseUrl !== faviconBaseUrl) {
+        faviconBaseUrl = nextFaviconBaseUrl;
+        failedFaviconHosts.clear();
+        loadedFaviconHosts.clear();
+        loadFaviconFailCache(faviconBaseUrl);
+      }
       currentShortcuts = {
         ...(ctx.services.DEFAULT_SHORTCUTS || {}),
         ...(summary?.prefs?.shortcuts || {})
@@ -141,16 +233,20 @@
       BWE.utils.syncCustomSelect(folderFilterEl);
     }
 
-    function renderListIconHtml(it, extraClass = '') {
+    function renderListIconHtml(it, extraClass = '', { lazy = true } = {}) {
       const clsPrefix = extraClass ? `item-type-icon ${extraClass}` : 'item-type-icon';
       const cardBrandKey = it.cardBrandKey || (it.card && it.card.brandKey) || '';
       const faviconHost = it.faviconHost || (it.login && it.login.faviconHost) || '';
       if (it.type === 3 && cardBrandKey && cardBrandKey !== 'other') {
         return `<div class="${clsPrefix} type-card has-card-brand">${cardBrandMiniHtml(cardBrandKey)}</div>`;
       }
-      if (it.type === 1 && faviconBaseUrl && faviconHost && !failedFaviconHosts.has(faviconHost)) {
+      if (it.type === 1 && faviconBaseUrl && faviconHost && !isFaviconFailed(faviconHost)) {
         const iconUrl = `${faviconBaseUrl}/${encodeURIComponent(faviconHost)}/icon.png`;
-        return `<div class="${clsPrefix} type-login has-favicon" data-fallback-type="1"><img class="item-favicon" src="${escapeHtml(iconUrl)}" data-favicon-host="${escapeHtml(faviconHost)}" loading="lazy" referrerpolicy="no-referrer" alt=""></div>`;
+        const isLoaded = loadedFaviconHosts.has(faviconHost);
+        const stateCls = isLoaded ? 'has-favicon' : 'is-favicon-loading';
+        const skeletonSvg = isLoaded ? '' : itemTypeIconSvg(1);
+        const loadingAttr = lazy ? ' loading="lazy"' : '';
+        return `<div class="${clsPrefix} type-login ${stateCls}" data-fallback-type="1">${skeletonSvg}<img class="item-favicon" src="${escapeHtml(iconUrl)}" data-favicon-host="${escapeHtml(faviconHost)}"${loadingAttr} referrerpolicy="no-referrer" alt=""></div>`;
       }
       return `<div class="${clsPrefix} ${itemTypeClass(it.type)}">${itemTypeIconSvg(it.type)}</div>`;
     }
@@ -177,19 +273,68 @@
       `;
     }
 
+    function forEachFaviconImg(host, cb) {
+      if (!host) return;
+      [listEl, detailContent].forEach((root) => {
+        if (!root) return;
+        root.querySelectorAll('img.item-favicon').forEach((img) => {
+          if (img.getAttribute('data-favicon-host') === host) cb(img);
+        });
+      });
+    }
+
+    function applyFaviconLoaded(host, fallbackImg) {
+      if (host) {
+        clearFaviconFailure(host);
+        loadedFaviconHosts.add(host);
+      }
+      const markBox = (img) => {
+        const box = img.parentElement;
+        if (!box) return;
+        box.querySelectorAll('svg').forEach((el) => el.remove());
+        box.classList.remove('is-favicon-loading');
+        box.classList.add('has-favicon');
+      };
+      if (host) forEachFaviconImg(host, markBox);
+      else if (fallbackImg) markBox(fallbackImg);
+    }
+
+    function applyFaviconFailed(host, fallbackImg) {
+      if (host) {
+        loadedFaviconHosts.delete(host);
+        recordFaviconFailure(host);
+      }
+      const fallbackBox = (img) => {
+        const box = img.parentElement;
+        if (!box) return;
+        img.remove();
+        box.classList.remove('is-favicon-loading', 'has-favicon');
+        if (!box.querySelector('svg')) {
+          box.innerHTML = itemTypeIconSvg(Number(box.getAttribute('data-fallback-type') || 1));
+        }
+      };
+      if (host) forEachFaviconImg(host, fallbackBox);
+      else if (fallbackImg) fallbackBox(fallbackImg);
+    }
+
     function bindFaviconFallbacks(container) {
       container.querySelectorAll('img.item-favicon').forEach((img) => {
         if (img.dataset.bound) return;
         img.dataset.bound = '1';
-        img.addEventListener('error', () => {
-          const host = img.getAttribute('data-favicon-host');
-          if (host) failedFaviconHosts.add(host);
-          const box = img.parentElement;
-          if (box) {
-            box.classList.remove('has-favicon');
-            box.innerHTML = itemTypeIconSvg(Number(box.getAttribute('data-fallback-type') || 1));
-          }
-        }, { once: true });
+        const host = img.getAttribute('data-favicon-host') || '';
+        const isLazy = img.getAttribute('loading') === 'lazy';
+
+        if (img.complete && img.naturalWidth > 0) {
+          applyFaviconLoaded(host, img);
+          return;
+        }
+        if (!isLazy && img.complete && img.naturalWidth === 0) {
+          applyFaviconFailed(host, img);
+          return;
+        }
+
+        img.addEventListener('load', () => applyFaviconLoaded(host, img), { once: true });
+        img.addEventListener('error', () => applyFaviconFailed(host, img), { once: true });
       });
     }
 
@@ -364,7 +509,7 @@
         html += `
           <div class="detail-header">
             <div class="detail-header-left">
-              ${renderListIconHtml(item, 'detail-item-icon')}
+              ${renderListIconHtml(item, 'detail-item-icon', { lazy: false })}
               <div class="detail-title-wrap">
                 <div class="detail-title">
                   <span>${escapeHtml(item.name)}</span>
@@ -739,6 +884,7 @@
       syncStatusPill.textContent = '同步中...';
       try {
         const summary = await ctx.services.syncNow();
+        if (!silent) clearFaviconFailCache();
         updateHeaderMeta(summary);
         refreshList();
         if (!silent) showToast(`同步完成，共 ${summary.stats.total} 条记录`);

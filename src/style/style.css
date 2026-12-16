@@ -797,6 +797,7 @@ button:focus-visible {
   background: var(--surface-subtle);
   color: var(--primary);
   border: 1px solid var(--border);
+  transition: background-color 0.14s ease;
 }
 
 .item-type-icon.type-card {
@@ -818,6 +819,37 @@ button:focus-visible {
 .item-type-icon svg {
   width: 16px;
   height: 16px;
+  transition: color 0.16s ease, opacity 0.16s ease;
+}
+
+.item-type-icon.is-favicon-loading {
+  position: relative;
+  overflow: hidden;
+}
+
+.item-type-icon.is-favicon-loading svg {
+  color: var(--text-muted);
+  animation: faviconKeyPulse 1.5s ease-in-out infinite;
+}
+
+.item-type-icon.is-favicon-loading .item-favicon {
+  position: absolute;
+  inset: 3px;
+  width: calc(100% - 6px);
+  height: calc(100% - 6px);
+  opacity: 0;
+  pointer-events: none;
+}
+
+@keyframes faviconKeyPulse {
+  0%, 100% {
+    color: var(--border-strong);
+    opacity: 0.4;
+  }
+  50% {
+    color: var(--text-muted);
+    opacity: 0.85;
+  }
 }
 
 .item-type-icon.has-favicon,
@@ -839,6 +871,7 @@ button:focus-visible {
   object-fit: contain;
   border-radius: 3px;
   display: block;
+  transition: opacity 0.14s ease;
 }
 
 .mini-tag-recent {
@@ -943,6 +976,12 @@ button:focus-visible {
 .detail-item-icon.has-favicon,
 .detail-item-icon.has-card-brand {
   padding: 3.5px;
+}
+
+.detail-item-icon.is-favicon-loading .item-favicon {
+  inset: 3.5px;
+  width: calc(100% - 7px);
+  height: calc(100% - 7px);
 }
 
 .detail-item-icon.has-card-brand svg {
