@@ -15,6 +15,7 @@ const DEFAULT_SHORTCUTS = Object.freeze({
   openUrl: 'Mod+G',
   copyUrl: 'Mod+Shift+G',
   toggleReveal: 'Mod+E',
+  fillLogin: 'Mod+Shift+L',
   typePrimary: 'Mod+Shift+V',
   sync: 'Mod+R',
   lock: 'Mod+L'

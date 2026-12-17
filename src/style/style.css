@@ -1604,7 +1604,13 @@ body.dark-mode .pw-symbol {
   flex: 0 1 390px;
   min-height: 0;
   overflow-y: auto;
-  padding-right: 2px;
+  scrollbar-gutter: stable;
+  margin-right: -20px;
+  padding-right: 14px;
+}
+
+.settings-pane > * {
+  flex-shrink: 0;
 }
 
 .shortcut-top-row {
@@ -1853,6 +1859,10 @@ body.dark-mode .pw-symbol {
 ::-webkit-scrollbar-thumb {
   background: var(--border-strong);
   border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--text-muted);
 }
 
 ::-webkit-scrollbar-track {

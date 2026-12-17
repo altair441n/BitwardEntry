@@ -300,14 +300,17 @@ describe('session lifecycle, proxy helpers and preload boundary', () => {
     assert.equal(DEFAULT_SHORTCUTS.openUrl, 'Mod+G');
     assert.equal(DEFAULT_SHORTCUTS.copyUrl, 'Mod+Shift+G');
     assert.equal(DEFAULT_SHORTCUTS.toggleReveal, 'Mod+E');
+    assert.equal(DEFAULT_SHORTCUTS.fillLogin, 'Mod+Shift+L');
     const clean = sanitizeShortcuts({
       copyUsername: 'Mod+C', // reserved -> fallback to Mod+U
       copyTotp: 'Mod+K',     // valid custom combo
-      openUrl: 'Mod+K'       // duplicate of copyTotp -> fallback to Mod+G
+      openUrl: 'Mod+K',      // duplicate of copyTotp -> fallback to Mod+G
+      fillLogin: 'Mod+D'     // valid custom combo for fillLogin
     });
     assert.equal(clean.copyUsername, 'Mod+U');
     assert.equal(clean.copyTotp, 'Mod+K');
     assert.equal(clean.openUrl, 'Mod+G');
+    assert.equal(clean.fillLogin, 'Mod+D');
   });
 
   it('respects HTTP_PROXY / HTTPS_PROXY and NO_PROXY rules', () => {

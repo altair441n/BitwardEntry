@@ -166,7 +166,8 @@
 
       const hints = [
         [`${mod}F`, '搜索'],
-        [kbdFor('typePrimary'), '直接输入'],
+        [kbdFor('fillLogin'), '填充'],
+        [kbdFor('typePrimary'), '输入'],
         [`${mod}1-9`, '自定义字段'],
         [syncKbd, '同步'],
         [lockKbd, '锁定']
@@ -454,7 +455,7 @@
         ? `<button type="button" class="action-chip action-chip-icon" data-action="reveal" data-field="${escapeHtml(fieldKey)}" title="${revealLabel}" aria-label="${revealLabel}" aria-pressed="${showingPlain}">${eyeIconSvg(showingPlain)}</button>`
         : '';
       const typeBtn = canType
-        ? `<button type="button" class="action-chip" data-action="type" data-field="${escapeHtml(fieldKey)}" title="直接输入到当前窗口（不经剪贴板）">直接输入</button>`
+        ? `<button type="button" class="action-chip" data-action="type" data-field="${escapeHtml(fieldKey)}" data-tip="直接输入到当前窗口（不经剪贴板）">输入</button>`
         : '';
       const kbdHtml = kbd ? `<span class="field-kbd">${escapeHtml(kbd)}</span>` : '';
 
@@ -562,7 +563,7 @@
                 </div>
               </div>
               <div class="field-actions">
-                <button type="button" class="action-chip" data-action="type" data-field="totp" title="直接输入到当前窗口（不经剪贴板）">直接输入</button>
+                <button type="button" class="action-chip" data-action="type" data-field="totp" data-tip="直接输入到当前窗口（不经剪贴板）">输入</button>
                 <button type="button" class="action-chip" data-action="copy" data-field="totp">复制</button>
               </div>
             </div>
@@ -571,8 +572,12 @@
 
         if (rows.length) {
           const canFillCreds = Boolean(item.login.username && item.login.hasPassword);
+          const fillKbd = kbdFor('fillLogin');
+          const fillTip = fillKbd
+            ? `依次向当前窗口输入：用户名 → Tab → 密码（不经剪贴板） (${fillKbd})`
+            : '依次向当前窗口输入：用户名 → Tab → 密码（不经剪贴板）';
           const fillBtnHtml = canFillCreds
-            ? '<button type="button" class="action-chip" data-action="type-login" title="依次向当前窗口输入：用户名 → Tab → 密码（不经剪贴板）">填充</button>'
+            ? `<button type="button" class="action-chip" data-action="type-login" data-tip="${escapeHtml(fillTip)}">填充</button>`
             : '';
           html += `
             <div class="detail-section">
@@ -1065,6 +1070,7 @@
       moveSelection,
       copyField,
       typeField,
+      typeLoginCredentials,
       openUri,
       triggerSync,
       togglePrimaryReveal,

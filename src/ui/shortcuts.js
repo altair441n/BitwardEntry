@@ -145,6 +145,12 @@
         return;
       }
 
+      if (pressedCombo && pressedCombo === shortcuts.fillLogin) {
+        event.preventDefault();
+        runAfterModifiersReleased(() => ctx.vaultUI.typeLoginCredentials());
+        return;
+      }
+
       if (pressedCombo && pressedCombo === shortcuts.typePrimary) {
         event.preventDefault();
         runAfterModifiersReleased(() => ctx.vaultUI.typeField('primary'));
